@@ -2,16 +2,17 @@ class SharedUsersAccountController < ApplicationController
   before_action :authenticate_user!
 
   def delegate_access
-    error = false
-    new_selected_ids = params[:share_to].present? ? [*params[:share_to]] : []
-    
-    current_shared_accounts_ids = policy_scope(SharedAccount).where(original_account_id: current_account.id).map {|a| a.id}
-    
+    share_to_ids = params[:share_to].present? ? [*params[:share_to]] : []
+    new_selected_ids = policy_scope(Account).find(share_to_ids).map(&:id)
+
+    current_shared_accounts = policy_scope(SharedAccount).where(original_account_id: current_account.id)
+    current_shared_to_account_ids = current_shared_accounts.pluck(:shared_to_account_id)
+
     # find new ids to add (prevent adding dups)
-    account_ids_to_add = new_selected_ids - current_shared_accounts_ids
-    
+    account_ids_to_add = new_selected_ids - current_shared_to_account_ids
+
     # find ids which are no longer present (deleted)
-    account_ids_to_delete = current_shared_accounts_ids - new_selected_ids
+    account_ids_to_delete = current_shared_to_account_ids - new_selected_ids
   
     # Add all new ones
     SharedAccount.transaction do
@@ -22,7 +23,7 @@ class SharedUsersAccountController < ApplicationController
         new_shared_account.shared_at = Time.now
         new_shared_account.save!
       end
-      SharedAccount.destroy(account_ids_to_delete)
+      current_shared_accounts.where(shared_to_account_id: account_ids_to_delete).destroy_all
     end
 
     respond_to do |format|
