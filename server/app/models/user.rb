@@ -26,11 +26,9 @@ class User < ApplicationRecord
 
   def self.sign_up!(attributes, email_confirmed: false)
     user = new(attributes.merge(pods_access: true))
-    user.validate
-    user.errors.delete(:email, :taken)
+    owner = user.validate_and_find_email_owner
     raise ActiveRecord::RecordInvalid, user if user.errors.any?
 
-    owner = find_by(email: user.email)
     if owner&.pods_access?
       owner.send_sign_up_instructions
       return SignUp.new(email: user.email, new_web_user: nil)
@@ -55,7 +53,14 @@ class User < ApplicationRecord
     confirmed? ? send_devise_notification(:account_exists) : send_confirmation_instructions
   end
 
-  def token_to_set_password
+  def validate_and_find_email_owner
+    validate
+    email_owner = User.find_by(email: email) if errors.of_kind?(:email, :taken)
+    errors.delete(:email, :taken)
+    email_owner
+  end
+
+  def start_setting_password!
     set_reset_password_token if encrypted_password.blank?
   end
 
@@ -67,7 +72,7 @@ class User < ApplicationRecord
     end
 
     if valid_for_authentication? { valid_password?(current_password) }
-      update(params)
+      update_and_tell_the_owner_of_a_taken_email(params)
     else
       assign_attributes(params)
       valid?
@@ -150,6 +155,17 @@ class User < ApplicationRecord
   end
 
   private
+  def update_and_tell_the_owner_of_a_taken_email(attributes)
+    assign_attributes(attributes)
+    email_owner = validate_and_find_email_owner
+    return false if errors.any?
+
+    skip_confirmation_notification! if email_owner
+    save!(validate: false)
+    email_owner&.send_devise_notification(:email_change_attempt)
+    true
+  end
+
   def avatar_is_a_small_image
     errors.add(:avatar, "must be a PNG, JPEG, GIF or WebP image") unless AVATAR_CONTENT_TYPES.include?(avatar.content_type)
     errors.add(:avatar, "must be 5 MB or smaller") if avatar.byte_size > 5.megabytes
