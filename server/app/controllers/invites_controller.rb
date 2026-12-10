@@ -1,6 +1,5 @@
 class InvitesController < ApplicationController
   before_action :authenticate_user!
-  before_action :check_user_is_allowed, except: [:accept, :decline]
   before_action :set_invite, only: [:accept, :decline]
 
   def create
@@ -15,7 +14,7 @@ class InvitesController < ApplicationController
     # Need to check if there is already an invite created for this
     # account with the given email and prevent dups as well as already
     # registered users in the account (invite was used)
-    account_to_use = current_account.is_all_accounts? || invite[:account_id].present? ? policy_scope(Account).find(invite[:account_id]) : current_account
+    account_to_use = managed_accounts.find(invite[:account_id].presence || current_account.id)
 
     duplicate_invite_error = false
     already_created_invite = Invite.find_by(email: invite[:email], account: account_to_use)
@@ -48,24 +47,14 @@ class InvitesController < ApplicationController
   end
 
   def invite_modal
+    managed_accounts.find(current_account.id) unless current_account.is_all_accounts?
   end
 
   def resend
-    # Not handling this with a before_action like set_invite as this is
-    # triggered as a POST request from a button and although an exception
-    # could be raised, it fails silently on the console and triggers a new
-    # GET request to the original url, missing the actual error notice.
-    invite_not_found_error = false
-    begin
-      invite = policy_scope(Invite).find(params[:id])
-    rescue Exception => e
-      invite_not_found_error = true
-    end
+    invite = policy_scope(Invite).where(account: managed_accounts).find(params[:id])
     secret = SecretsHelper.create_secret(16)
     respond_to do |format|
-      if invite_not_found_error
-        format.html { redirect_back fallback_location: root_path, notice: "Error: There is no Invite with given id." }
-      elsif invite.update(token: secret, sent_at: Time.now)
+      if invite.update(token: secret, sent_at: Time.now)
         token = "#{invite.id}#{secret}"
         InviteMailer.with(invite: invite, account: invite.account, token: token).invite_email.deliver_later
         format.html { redirect_back fallback_location: root_path, notice: "Invite email was successfully re-sent." }
@@ -95,12 +84,6 @@ class InvitesController < ApplicationController
   private
   def invite_params
     params.require(:invite).permit(:first_name, :last_name, :email, :account_id)
-  end
-
-  def check_user_is_allowed
-    unless UsersAccount.is_user_allowed(current_account.id, current_user.id)
-      head(401)
-    end
   end
 
   def set_invite
