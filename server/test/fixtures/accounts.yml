@@ -15,3 +15,9 @@ exportaccount:
   account_type: organization
   superaccount: false
   exportaccount: true
+
+other:
+  name: Other Account
+  account_type: organization
+  superaccount: false
+  exportaccount: false

@@ -49,3 +49,10 @@ online_with_autonomous_system_and_location:
   ip: "200.102.123.204"
   autonomous_system: as_1
   online: true
+
+other_account_pod:
+  account: other
+  unix_user: "podother"
+  name: Other Pod
+  user: user2
+  location: other_account_network
