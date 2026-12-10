@@ -39,6 +39,7 @@ class UsersAccountController < ApplicationController
   end
 
   def shared
+    managed_accounts.find(current_account.id)
     respond_to do |format|
       format.html { render "users/shared" }
     end

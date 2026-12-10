@@ -2,10 +2,11 @@ class SharedUsersAccountController < ApplicationController
   before_action :authenticate_user!
 
   def delegate_access
+    account = managed_accounts.find(current_account.id)
     share_to_ids = params[:share_to].present? ? [*params[:share_to]] : []
     new_selected_ids = policy_scope(Account).find(share_to_ids).map(&:id)
 
-    current_shared_accounts = policy_scope(SharedAccount).where(original_account_id: current_account.id)
+    current_shared_accounts = policy_scope(SharedAccount).where(original_account_id: account.id)
     current_shared_to_account_ids = current_shared_accounts.pluck(:shared_to_account_id)
 
     # find new ids to add (prevent adding dups)
@@ -18,7 +19,7 @@ class SharedUsersAccountController < ApplicationController
     SharedAccount.transaction do
       account_ids_to_add.each do |id|
         new_shared_account = SharedAccount.new
-        new_shared_account.original_account_id = current_account.id
+        new_shared_account.original_account_id = account.id
         new_shared_account.shared_to_account_id = id
         new_shared_account.shared_at = Time.now
         new_shared_account.save!
@@ -29,10 +30,5 @@ class SharedUsersAccountController < ApplicationController
     respond_to do |format|
       format.html { redirect_back fallback_location: root_path, notice: "Account sharing updated successfully." }
     end
-  end
-
-  private
-  def set_origin_account
-    @origin_account = current_account if current_account.present?
   end
 end
