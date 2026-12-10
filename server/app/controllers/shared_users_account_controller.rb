@@ -6,7 +6,7 @@ class SharedUsersAccountController < ApplicationController
     share_to_ids = params[:share_to].present? ? [*params[:share_to]] : []
     new_selected_ids = policy_scope(Account).find(share_to_ids).map(&:id)
 
-    current_shared_accounts = policy_scope(SharedAccount).where(original_account_id: account.id)
+    current_shared_accounts = policy_scope(SharedAccount).where(original_account_id: account.id, shared_to_account_id: policy_scope(Account).select(:id))
     current_shared_to_account_ids = current_shared_accounts.pluck(:shared_to_account_id)
 
     # find new ids to add (prevent adding dups)
