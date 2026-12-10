@@ -1,10 +1,3 @@
-CHANNELS = {
-  clients_status: 'clients_status',
-  exports: 'exports',
-  notifications: 'notifications',
-  watchdog_pub: 'watchdog_pub',
-}
-
 module ActionCable
   # Declare a new ActionCable server for the mobile app to send data to.
   # This server works separate from the main one, so it will have its own worker pools
