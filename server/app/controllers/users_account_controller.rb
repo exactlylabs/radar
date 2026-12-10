@@ -68,9 +68,9 @@ class UsersAccountController < ApplicationController
     entity_to_remove_id = params[:id]
     entity_type = params[:type]
     if entity_type == 'UsersAccount'
-      @entity_to_remove = policy_scope(UsersAccount).find(entity_to_remove_id)
+      @entity_to_remove = policy_scope(UsersAccount).where(account: managed_accounts).find(entity_to_remove_id)
     else
-      @entity_to_remove = policy_scope(Invite).find(entity_to_remove_id)
+      @entity_to_remove = policy_scope(Invite).where(account: managed_accounts).find(entity_to_remove_id)
     end
     user_deleted_itself = entity_type == 'UsersAccount' && @entity_to_remove.user_id == current_user.id
     is_current_account_all_accounts = current_account.is_all_accounts?
@@ -96,17 +96,15 @@ class UsersAccountController < ApplicationController
   def bulk_delete
     @users_to_delete_ids = JSON.parse(params[:users_ids]).map(&:to_i)
     @invites_to_delete_ids = JSON.parse(params[:invites_ids]).map(&:to_i)
-    users_to_delete = policy_scope(UsersAccount).where(id: @users_to_delete_ids)
-    invites_to_delete = policy_scope(Invite).where(id: @invites_to_delete_ids)
+    users_to_delete = policy_scope(UsersAccount).where(account: managed_accounts).find(@users_to_delete_ids)
+    invites_to_delete = policy_scope(Invite).where(account: managed_accounts).find(@invites_to_delete_ids)
 
     did_user_remove_itself = users_to_delete.map{|ua| ua.user_id}.include? current_user.id
     is_current_account_all_accounts = current_account.is_all_accounts?
     is_more_than_one_member = (users_to_delete.count + invites_to_delete.count) > 1
 
     respond_to do |format|
-      # Using delete_all instead of destroy_all to keep their references
-      # and update the screens after the action is completed
-      if users_to_delete.destroy_all && invites_to_delete.destroy_all
+      if users_to_delete.each(&:destroy) && invites_to_delete.each(&:destroy)
         # If the user is removing itself from the users table
         # then reassign the current_account to the first available if any
         if did_user_remove_itself && !is_current_account_all_accounts
