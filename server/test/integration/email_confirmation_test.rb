@@ -15,6 +15,27 @@ class EmailConfirmationTest < ActionDispatch::IntegrationTest
     post user_session_path, params: { user: { email: email, password: password } }
   end
 
+  def sign_up(email, path: "/users/register", **params)
+    post path, params: sign_up_params(email).deep_merge(params), headers: { "Accept" => "*/*" }
+  end
+
+  def sign_up_answer(email, path: "/users/register", **params)
+    sign_up(email, path: path, **params)
+    assert_response :redirect
+    answer = [response.status, response.location, flash.to_h, response.cookies.keys.sort]
+    follow_redirect!
+    answer << response.body.gsub(email, "").gsub(/(name="authenticity_token" value=|name="csrf-token" content=)"[^"]+"/, '\1""')
+    post user_confirmation_path
+    answer + [response.status, response.location, flash.to_h]
+  end
+
+  def assert_owner_told(mail, owner)
+    assert_equal [owner.email], mail.to
+    assert_includes mail.body.decoded, "Hi, #{owner.first_name} #{owner.last_name}"
+    assert_includes mail.body.decoded, new_user_session_url
+    assert_includes mail.body.decoded, new_user_password_url
+  end
+
   test "sign up sends a confirmation link and does not log the user in" do
     assert_emails 1 do
       post "/users/register", params: sign_up_params("new@example.com")
@@ -104,21 +125,126 @@ class EmailConfirmationTest < ActionDispatch::IntegrationTest
     assert_redirected_to dashboard_path
   end
 
-  test "web sign up with a mobile user's email needs the confirmation link" do
-    mobile_user("app@example.com")
+  test "the sign up form has no route that checks an email" do
+    assert_raises(ActionController::RoutingError) do
+      post "/users/check_email_uniqueness", params: { user: { email: users(:user1).email } }, headers: { "Accept" => "*/*" }
+    end
+  end
+
+  test "sign up answers the same for a web user's email and a new email" do
+    answer_for_account = sign_up_answer(users(:user1).email)
+    reset!
+
+    assert_equal answer_for_account, sign_up_answer("new@example.com")
+  end
+
+  test "sign up answers the same for a web user who never confirmed and a new email" do
+    sign_up("first@example.com")
+    reset!
+    answer_for_account = sign_up_answer("first@example.com")
+    reset!
+
+    assert_equal answer_for_account, sign_up_answer("new@example.com")
+  end
+
+  test "sign up answers the same invalid password for a web user's email and a new email" do
+    sign_up(users(:user1).email, user: { password: "short" })
+    answer_for_account = [response.status, response.body]
+
+    sign_up("new@example.com", user: { password: "short" })
+
+    assert_equal answer_for_account, [response.status, response.body]
+  end
+
+  test "invite sign up answers an invalid password like sign up" do
+    sign_up("new@example.com", user: { password: "short" })
+    answer_of_sign_up = [response.status, response.body]
+
+    sign_up("other@example.com", path: "/users/register_from_invite", token: invite_token("invited@example.com"), user: { password: "short" })
+
+    assert_equal answer_of_sign_up, [response.status, response.body]
+    assert_includes response.parsed_body["error"].keys, "password"
+  end
+
+  test "sign up with a web user's email changes nothing on that user and tells the owner" do
+    owner = users(:user1)
 
     assert_emails 1 do
-      post "/users/register", params: sign_up_params("app@example.com")
+      sign_up("USER1@e.com")
+    end
+
+    assert_owner_told(ActionMailer::Base.deliveries.last, owner)
+    log_in(owner.email)
+    assert_response :ok
+    log_in(owner.email, password: "user1test1234")
+    assert_redirected_to dashboard_path
+  end
+
+  test "a new link after a sign up with a web user's email tells the owner again" do
+    owner = users(:user1)
+    sign_up(owner.email)
+    follow_redirect!
+
+    assert_emails 1 do
+      post user_confirmation_path
+    end
+
+    assert_owner_told(ActionMailer::Base.deliveries.last, owner)
+  end
+
+  test "invite sign up with a web user's email answers like a new email, joins nothing and keeps the invite" do
+    owner = users(:user1)
+    token = invite_token("invited@example.com")
+
+    answer_for_account = nil
+    assert_emails 2 do
+      answer_for_account = sign_up_answer(owner.email, path: "/users/register_from_invite", token: token)
+    end
+
+    ActionMailer::Base.deliveries.last(2).each { |mail| assert_owner_told(mail, owner) }
+    assert_not UsersAccount.exists?(user: owner)
+    get "/users/invite_sign_up", params: { token: token }
+    assert_response :ok
+    reset!
+    assert_equal answer_for_account, sign_up_answer("other@example.com", path: "/users/register_from_invite", token: invite_token("invited2@example.com"))
+  end
+
+  test "invite sign up with the invited email of a web user tells the owner and does not log in" do
+    owner = users(:user1)
+    token = invite_token(owner.email)
+
+    assert_emails 1 do
+      sign_up(owner.email, path: "/users/register_from_invite", token: token)
     end
 
     assert_redirected_to new_user_confirmation_path
-    user = User.find_by!(email: "app@example.com")
-    assert user.pods_access?
-    assert_not user.confirmed?
-    log_in("app@example.com")
+    assert_owner_told(ActionMailer::Base.deliveries.last, owner)
+    assert_not UsersAccount.exists?(user: owner)
+    get dashboard_path
+    assert_redirected_to new_user_session_path
+    log_in(owner.email, password: "user1test1234")
+    assert_redirected_to dashboard_path
+  end
+
+  test "web sign up with a mobile user's email needs the confirmation link, then the owner sets a password" do
+    mobile_user("app@example.com")
+
+    assert_emails 1 do
+      sign_up("app@example.com")
+    end
+
     assert_redirected_to new_user_confirmation_path
     get user_confirmation_path(confirmation_token: confirmation_token_in(ActionMailer::Base.deliveries.last))
+    assert_match %r{\A#{Regexp.escape(edit_user_password_url)}\?reset_password_token=[\w-]+\z}, response.location
+    reset_password_token = Rack::Utils.parse_query(URI(response.location).query)["reset_password_token"]
+    follow_redirect!
+    assert_select "h1", "Change your password"
     log_in("app@example.com")
+    assert_response :ok
+    put user_password_path, params: { user: { reset_password_token: reset_password_token, password: "owner-password", password_confirmation: "owner-password" } }
+    assert_redirected_to dashboard_path
+    reset!
+    log_in("app@example.com", password: "owner-password")
     assert_redirected_to dashboard_path
   end
 
