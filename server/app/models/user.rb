@@ -1,5 +1,6 @@
 class User < ApplicationRecord
   AVATAR_CONTENT_TYPES = %w[image/png image/jpeg image/gif image/webp].freeze
+  SignUp = Struct.new(:email, :new_web_user, keyword_init: true)
 
   devise :database_authenticatable, :registerable,
          :recoverable, :rememberable, :validatable, :lockable, :confirmable
@@ -23,17 +24,42 @@ class User < ApplicationRecord
   before_update :generate_confirmation_token, if: -> { will_save_change_to_confirmed_at?(to: nil) }
   after_commit :send_confirmation_instructions, on: :update, if: -> { saved_change_to_confirmed_at?(to: nil) }
 
-  # A mobile app user with this email becomes the web user.
+  # A web user's email tells its owner and returns the sign up unsaved, so the
+  # answer is the same as for a new email. A mobile app user with this email
+  # becomes the web user, with the typed password only when the email is confirmed.
   def self.sign_up!(attributes, email_confirmed: false)
-    user = find_or_initialize_by(pods_access: false, email: attributes[:email])
-    user.assign_attributes(attributes.merge(pods_access: true))
+    user = new(attributes.merge(pods_access: true))
+    user.validate
+    user.errors.delete(:email, :taken)
+    raise ActiveRecord::RecordInvalid, user if user.errors.any?
+
+    owner = find_by(email: user.email)
+    if owner&.pods_access?
+      owner.send_sign_up_instructions
+      return SignUp.new(email: user.email, new_web_user: nil)
+    end
+
+    if owner
+      owner.assign_attributes(attributes.except(:password))
+      owner.password = attributes[:password] if email_confirmed
+      owner.pods_access = true
+      user = owner
+    end
     if email_confirmed
       user.skip_confirmation!
     else
       user.confirmed_at = nil
     end
     user.save!
-    user
+    SignUp.new(email: user.email, new_web_user: user)
+  end
+
+  def send_sign_up_instructions
+    confirmed? ? send_devise_notification(:account_exists) : send_confirmation_instructions
+  end
+
+  def token_to_set_password
+    set_reset_password_token if encrypted_password.blank?
   end
 
   def password_required?

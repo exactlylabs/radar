@@ -1,17 +1,17 @@
 <%= render "devise/shared/error_messages", resource: resource %>
 
-<% user = unconfirmed_user %>
+<% email = email_to_confirm %>
 <div class="d-flex flex-center flex-column flex-column-fluid devise--sign-in-container">
   <div class="w-100">
     <div class="w-100 text-center mb-6">
       <h1 class="page-main-title">Confirm your email</h1>
-      <% if user %>
-        <div class="additional-text wrap">We sent a link to <strong><%= user.email %></strong>. Click it to confirm your account, then log in.</div>
+      <% if email %>
+        <div class="additional-text wrap">We sent a link to <strong><%= email %></strong>. Click it to confirm your account, then log in.</div>
       <% else %>
         <div class="additional-text wrap">Click the link we sent to your email to confirm your account, then log in. To get a new link, log in.</div>
       <% end %>
     </div>
-    <% if user %>
+    <% if email %>
       <%= button_to "Send new link", user_confirmation_path, class: "custom-button custom-button--lg custom-button--primary w-100", form_class: "d-flex flex-wrap justify-content-center mb-6", form: { "data-turbo" => "false" }, data: { controller: "sign-in", action: "click->sign-in#handleSignInLoading" } %>
     <% end %>
     <%= link_to 'Back to log in', new_session_path(resource_name), class: "regular-link" %>

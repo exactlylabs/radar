@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 class Users::RegistrationsController < Devise::RegistrationsController
-  include UnconfirmedUserSession
+  include EmailToConfirmSession
   prepend_before_action :authenticate_scope!, only: [:edit, :edit_email, :update, :update_email, :destroy]
   prepend_before_action :set_minimum_password_length, only: [:new, :edit, :edit_email]
   before_action :set_invite, only: [:render_invite_sign_up, :render_invite_sign_in, :sign_from_invite, :create_from_invite]
@@ -11,13 +11,13 @@ class Users::RegistrationsController < Devise::RegistrationsController
   def create
     error = false
     begin
-      @user = User.sign_up!(user_params)
+      @sign_up = User.sign_up!(user_params)
     rescue ActiveRecord::RecordInvalid => invalid
       error = invalid.record.errors
     end
     respond_to do |format|
       if !error
-        remember_unconfirmed_user(@user)
+        remember_email_to_confirm(@sign_up.email)
         set_cookie(:ftue_onboarding_modal, true)
         format.html { redirect_to new_user_confirmation_path }
       else
@@ -31,27 +31,27 @@ class Users::RegistrationsController < Devise::RegistrationsController
     error = false
     begin
       User.transaction do
-        @user = User.sign_up!(user_params, email_confirmed: @invite.email.strip.casecmp?(user_params[:email].to_s.strip))
-        # Link account and new user together
-        @user_account = UsersAccount.create!(user_id: @user.id, account_id: @invite[:account_id], joined_at: Time.now, invited_at: @invite[:sent_at])
-        @invite.destroy!
+        @sign_up = User.sign_up!(user_params, email_confirmed: @invite.email.strip.casecmp?(user_params[:email].to_s.strip))
+        @user = @sign_up.new_web_user
+        if @user
+          @user_account = UsersAccount.create!(user_id: @user.id, account_id: @invite[:account_id], joined_at: Time.now, invited_at: @invite[:sent_at])
+          @invite.destroy!
+        end
       end
-    rescue ActiveRecord::RecordInvalid => invalid
-      error = invalid
-    rescue ActiveRecord::RecordNotDestroyed => invalid
-      error = invalid
+    rescue ActiveRecord::RecordInvalid, ActiveRecord::RecordNotDestroyed => invalid
+      error = invalid.record.errors
     end
-    if !error
+    if !error && @user
       AccountNotificationJobs::InviteAcceptedNotification.perform_later(@user_account.account, @user)
     end
     respond_to do |format|
       if error
-        format.json { render json: { error: error }, status: :unprocessable_entity }
-      elsif @user.confirmed?
+        format.json { render json: { error: error, status: :unprocessable_entity } }
+      elsif @user&.confirmed?
         sign_in @user
         format.html { redirect_to dashboard_path(invite: true), notice: "Registered successfully" }
       else
-        remember_unconfirmed_user(@user)
+        remember_email_to_confirm(@sign_up.email)
         format.html { redirect_to new_user_confirmation_path }
       end
     end
@@ -65,7 +65,7 @@ class Users::RegistrationsController < Devise::RegistrationsController
     if !@user&.valid_password?(params[:user][:password])
       error = "Invalid email or password."
     elsif !@user.confirmed?
-      remember_unconfirmed_user(@user)
+      remember_email_to_confirm(@user.email)
       return redirect_to new_user_confirmation_path
     elsif !@user.active_for_authentication?
       error = I18n.t("devise.failure.#{@user.inactive_message}")
@@ -258,20 +258,6 @@ class Users::RegistrationsController < Devise::RegistrationsController
     last_name = @invite.last_name
     email = @invite.email
     render template: "devise/sessions/invite/new", locals: { account: account, first_name: first_name, last_name: last_name, email: email }
-  end
-
-  def check_email_uniqueness
-    email = params[:user][:email]
-    possible_user = User.find_by_email(email)
-    respond_to do |format|
-      if email.blank?
-        format.json { render json: { status: 400, msg: 'The email is required.' } }
-      elsif possible_user.nil? || !possible_user.pods_access?
-        format.json { render json: { status: 200 } }
-      else
-        format.json { render json: { status: 422, msg: 'A user with the given email already exists.' } }
-      end
-    end
   end
 
   private
