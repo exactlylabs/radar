@@ -10,6 +10,25 @@ class AccountSettingsTest < ActionDispatch::IntegrationTest
     response.location == dashboard_url
   end
 
+  def change_email_with(current_password)
+    put update_user_email_path, params: { user: { email: "changed@example.com", current_password: current_password } }, headers: TURBO_FORM
+  end
+
+  def change_password_with(current_password)
+    put update_authed_user_password_path, params: { user: { current_password: current_password, password: "new-password", password_confirmation: "new-password" } }, headers: TURBO_FORM
+  end
+
+  { "email form" => :change_email_with, "password form" => :change_password_with }.each do |form, change|
+    test "wrong current passwords on the #{form} lock the account at the maximum attempts" do
+      sign_in users(:user1)
+
+      User.maximum_attempts.times { send(change, "wrong-password") }
+
+      assert users(:user1).reload.access_locked?
+      assert_not logs_in?("user1@e.com", PASSWORD)
+    end
+  end
+
   test "the email form asks for the current password" do
     sign_in users(:user1)
 
