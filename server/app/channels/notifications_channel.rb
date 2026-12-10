@@ -2,6 +2,7 @@ class NotificationsChannel < ApplicationCable::Channel
   # Called when the consumer has successfully
   # become a subscriber to this channel.
   def subscribed
-    stream_for "notifications_channel_#{params[:user_email]}"
+    return reject unless current_user
+    stream_for current_user.email
   end
 end
