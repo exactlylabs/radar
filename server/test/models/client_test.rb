@@ -99,7 +99,7 @@ class ClientStatusBroadcastTest < ActiveSupport::TestCase
 
     pod.update!(online: true)
 
-    status = { "id" => pod.id, "unix_user" => "pod1", "name" => "Pod 1", "online" => true, "test_requested" => false }
+    status = { "id" => pod.id, "name" => "Pod 1", "online" => true, "test_requested" => false }
     assert_equal [status], pod_status_messages(accounts(:root))
     assert_equal [status], pod_status_messages(:all_pods)
     assert_empty pod_status_messages(accounts(:superaccount))
@@ -110,7 +110,7 @@ class ClientStatusBroadcastTest < ActiveSupport::TestCase
 
     pod.update!(test_requested: true)
 
-    status = { "id" => pod.id, "unix_user" => "r6782", "name" => "Pod 2", "online" => false, "test_requested" => true }
+    status = { "id" => pod.id, "name" => "Pod 2", "online" => false, "test_requested" => true }
     assert_equal [status], pod_status_messages(:all_pods)
   end
 

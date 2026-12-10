@@ -14,8 +14,6 @@ consumer.subscriptions.create({ channel: 'PodStatusChannel' }, {
       this.editIndexClientRow(client);
     if(document.getElementById(`client_${client.id}_details`))
       this.editClientOverview(client);
-    if (document.getElementById(`public-page-${client.unix_user}`))
-      this.editPublicStatusPage(client);
   },
   editIndexClientRow(client) {
     this.editBasicInfo(client);
@@ -45,18 +43,5 @@ consumer.subscriptions.create({ channel: 'PodStatusChannel' }, {
       const pendingTestBadge = '<span class="ms-2 custom-badge custom-badge--pending">Pending test</span>';
       if(wrapper) wrapper.insertAdjacentHTML( 'beforeend', pendingTestBadge);
     }
-  },
-  editPublicStatusPage(client) {
-    // Trigger GET request to specific turbo_stream-handled controller
-    // endpoint to update the badges/measurement data to the latest possible.
-    // Handling all the updates here with JS DOM manipulation will
-    // get too cumbersome and hard to follow.
-    const token = document.getElementsByName("csrf-token")[0].content;
-    fetch(`/update_public_page/${client.unix_user}`, {
-      method: 'GET',
-      headers: { "X-CSRF-Token": token }
-    })
-    .then(response => response.text())
-    .then(html => Turbo.renderStreamMessage(html));
   }
 })

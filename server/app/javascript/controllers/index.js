@@ -184,6 +184,9 @@ application.register("public-page", PublicPageController)
 import PublicPageModalController from "./public_page_modal_controller"
 application.register("public-page-modal", PublicPageModalController)
 
+import PublicPodStatusController from "./public_pod_status_controller"
+application.register("public-pod-status", PublicPodStatusController)
+
 import PublicPodTabsController from "./public_pod_tabs_controller"
 application.register("public-pod-tabs", PublicPodTabsController)
 

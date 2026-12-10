@@ -239,7 +239,7 @@ class Client < ApplicationRecord
 
   def send_event
     if saved_change_to_online || saved_change_to_test_requested
-      PodStatusChannel.broadcast_to(CHANNELS[:clients_status], self)
+      PodStatusChannel.broadcast_status(self)
     end
 
     PodAgentChannel.broadcast_test_requested self if saved_change_to_test_requested && test_requested
