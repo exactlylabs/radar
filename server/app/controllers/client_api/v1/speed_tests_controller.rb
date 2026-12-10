@@ -198,43 +198,24 @@ module ClientApi
       def tests_with_bounds
         is_global = params[:global] || @widget_client.id == 1
         dots = (params[:dots] || 1500).to_i
-        sw_lat = params[:sw_lat]
-        sw_lng = params[:sw_lng]
-        ne_lat = params[:ne_lat]
-        ne_lng = params[:ne_lng]
+        sw_lat, sw_lng, ne_lat, ne_lng = %i[sw_lat sw_lng ne_lat ne_lng].map { |key| Float(params[key], exception: false) }
         error = !sw_lat || !sw_lng || !ne_lat || !ne_lng
         if !error
           longs = [sw_lng, ne_lng].sort
           lats = [sw_lat, ne_lat].sort
-          bbox = [longs[0], lats[0], longs[1], lats[1]]
-          sql = %{
-               SELECT "client_speed_tests"."id",
-                      "client_speed_tests"."latitude",
-                      "client_speed_tests"."longitude",
-                      "client_speed_tests"."network_location",
-                      "client_speed_tests"."network_type",
-                      "client_speed_tests"."state",
-                      "client_speed_tests"."city",
-                      "client_speed_tests"."street",
-                      "autonomous_system_orgs"."name" AS autonomous_system_org_name,
-                      "client_speed_tests"."download_avg",
-                      "client_speed_tests"."upload_avg",
-                      "client_speed_tests"."loss",
-                      "client_speed_tests"."latency"
-                FROM "client_speed_tests"
-                LEFT JOIN "autonomous_systems" ON "autonomous_systems"."id" = "client_speed_tests"."autonomous_system_id"
-                LEFT JOIN "autonomous_system_orgs" ON "autonomous_system_orgs"."id" = "autonomous_systems"."autonomous_system_org_id"
-                WHERE (ST_MakeEnvelope(#{bbox[0]}, #{bbox[1]}, #{bbox[2]}, #{bbox[3]}, 4326) && lonlat)
-          }
-          if !is_global
-            sql += " AND tested_by = #{@widget_client.id}"
-          end
-          sql += " ORDER BY tested_at DESC LIMIT #{dots} "
-          @speed_tests = ActiveRecord::Base.connection.execute(sql)
+          @speed_tests = ClientSpeedTest
+            .within_box(longs[0], lats[0], longs[1], lats[1])
+            .left_joins(autonomous_system: :autonomous_system_org)
+            .select(:id, :latitude, :longitude, :network_location, :network_type, :state, :city, :street,
+                    '"autonomous_system_orgs"."name" AS autonomous_system_org_name',
+                    :download_avg, :upload_avg, :loss, :latency)
+            .order(tested_at: :desc)
+            .limit(dots)
+          @speed_tests = @speed_tests.where(tested_by: @widget_client.id) unless is_global
         end
         respond_to do |format|
           if error
-            format.json { render json: { msg: 'Missing map bounds!' }, status: :bad_request }
+            format.json { render json: { msg: 'Missing or invalid map bounds!' }, status: :bad_request }
           else
             format.json { render json: format_json(@speed_tests), status: :ok }
           end
