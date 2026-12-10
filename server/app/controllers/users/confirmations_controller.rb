@@ -1,14 +1,20 @@
 class Users::ConfirmationsController < Devise::ConfirmationsController
-  include UnconfirmedUserSession
-  helper_method :unconfirmed_user
+  include EmailToConfirmSession
+  helper_method :email_to_confirm
 
   def create
-    user = unconfirmed_user
-    if user.nil?
+    if email_to_confirm.nil?
       redirect_to new_user_session_path, notice: "Log in to get a new link."
     else
-      user.send_confirmation_instructions
+      User.find_by(email: email_to_confirm)&.send_sign_up_instructions
       redirect_to new_user_confirmation_path, notice: "We sent you a new link."
     end
+  end
+
+  protected
+
+  def after_confirmation_path_for(resource_name, resource)
+    token = resource.token_to_set_password
+    token ? edit_user_password_path(reset_password_token: token) : super
   end
 end

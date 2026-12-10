@@ -1,9 +1,9 @@
 class Users::FailureApp < Devise::FailureApp
-  include UnconfirmedUserSession
+  include EmailToConfirmSession
 
   def respond
     user = warden.winning_strategy&.user
-    remember_unconfirmed_user(user) if warden_message == :unconfirmed && user
+    remember_email_to_confirm(user.email) if warden_message == :unconfirmed && user
     super
   end
 

@@ -26,9 +26,7 @@
   <body>
     <div id="main" style="margin: 29px auto 32px; width: 570px; text-align: center">
       <div style="color: #110E4C; text-align: left">
-        <p class="font-bold" style="font-size: 16px; margin-bottom: 16px">
-          Hi, <%= [@resource.first_name, @resource.last_name].compact_blank.join(" ").presence || @email %>
-        </p>
+        <%= render "devise/mailer/greeting" %>
         <p style="font-size: 15px">
           <% if @resource.pending_reconfirmation? %>
             Please click the button below to confirm your new email.

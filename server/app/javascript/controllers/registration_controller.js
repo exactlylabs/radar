@@ -36,7 +36,6 @@ export default class extends Controller {
     "emailErrorText",
     "generalErrorText",
     "continueButtonSpinner",
-    "duplicatedEmailAlert",
     "alert",
     "emailStep",
     "passwordStep",
@@ -296,16 +295,6 @@ export default class extends Controller {
     this.errorTextTarget.innerText = null;
   }
 
-  showEmailError(errorBody) {
-    const statusCode = errorBody.status;
-    const message = errorBody.msg;
-    if (!!statusCode && statusCode === 422) {
-      this.showDuplicateEmailError();
-    } else {
-      this.showGenericError(message);
-    }
-  }
-
   checkPasswordChange(e) {
     const validatePasswordsRes = validatePasswordFields(this.passwordInputTarget, this.passwordCheckInputTarget);
     if(validatePasswordsRes) {
@@ -383,30 +372,7 @@ export default class extends Controller {
   checkEmail() {
     this.clearAlerts();
     if(!this.checkValidEmail()) return;
-    this.continueButtonTarget.classList.add('invisible');
-    this.continueButtonSpinnerTarget.classList.remove('invisible');
-    const token = document.getElementsByName("csrf-token")[0].content;
-    const email = this.emailInputTarget.value;
-    const formData = new FormData();
-    formData.append("user[email]", email);
-    fetch('/users/check_email_uniqueness', {
-      method: "POST",
-      headers: { "X-CSRF-Token": token },
-      body: formData,
-    })
-      .then((res) => res.json())
-      .then((json) => {
-        if (json.status !== 200) {
-          this.showEmailError(json);
-        } else {
-          this.goToPasswordStep();
-        }
-      })
-      .catch((err) => handleError(err, this.identifier))
-      .finally(() => {
-        this.continueButtonTarget.classList.remove('invisible');
-        this.continueButtonSpinnerTarget.classList.add('invisible');
-      });  
+    this.goToPasswordStep();
   }
 
   checkValidEmail() {
@@ -419,17 +385,12 @@ export default class extends Controller {
     return true;
   }
 
-  showDuplicateEmailError() { 
-    this.duplicatedEmailAlertTarget.classList.remove('invisible');
-  }
-
   showGenericError(message) {
     this.alertTarget.classList.remove('invisible');
     this.alertTarget.innerText = message;
   }
 
   clearAlerts() {
-    if(!!this.duplicatedEmailAlertTarget) this.duplicatedEmailAlertTarget.classList.add('invisible');
     this.alertTarget.classList.add('invisible');
   }
 }

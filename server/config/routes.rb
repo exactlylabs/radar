@@ -21,8 +21,6 @@ Rails.application.routes.draw do
     post 'users/sign_in_from_invite' => 'users/registrations#sign_from_invite'
 
     delete 'users/custom_sign_out' => 'users/registrations#custom_sign_out'
-
-    post 'users/check_email_uniqueness' => 'users/registrations#check_email_uniqueness'
   end
 
   resources :notification_settings, only: [:index] do
