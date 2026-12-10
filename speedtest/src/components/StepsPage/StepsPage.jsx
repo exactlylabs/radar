@@ -91,6 +91,7 @@ const StepsPage = ({
     });
     setLastTestResults({
       id: lastTestTaken.id,
+      contactToken: lastTestTaken.contactToken,
       downloadValue: lastTestTaken.download,
       uploadValue: lastTestTaken.upload,
       loss: lastTestTaken.loss,
@@ -162,8 +163,8 @@ const StepsPage = ({
 
   async function goToNoInternetPage() {
     try {
-      const emptyTestId = await sendSpeedTestFormInformation(userData, config.clientId);
-      setLastTestResults({id: emptyTestId});
+      const emptyTest = await sendSpeedTestFormInformation(userData, config.clientId);
+      setLastTestResults(emptyTest);
       setCurrentStep(STEPS.NO_INTERNET);
     } catch (e) {
       showSnackbarMessage('There has been an unexpected error! Please try again later.', SNACKBAR_TYPES.ERROR);

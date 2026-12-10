@@ -17,7 +17,7 @@ const CONTACT_STEPS = {
   FINAL: 1
 }
 
-const ContactInfoModal = ({isOpen, closeModal, speedTestId}) => {
+const ContactInfoModal = ({isOpen, closeModal, speedTest}) => {
   const { t } = useTranslation();
   const [currentStep, setCurrentStep] = useState(CONTACT_STEPS.INITIAL);
   const [formData, setFormData] = useState({
@@ -35,7 +35,7 @@ const ContactInfoModal = ({isOpen, closeModal, speedTestId}) => {
       closeModal();
     }
     try {
-      await persistContactData(formData, speedTestId);
+      await persistContactData(formData, speedTest);
       setSessionValue('contactInfo', JSON.stringify(formData));
     } catch(err) {
       notifyError(err);

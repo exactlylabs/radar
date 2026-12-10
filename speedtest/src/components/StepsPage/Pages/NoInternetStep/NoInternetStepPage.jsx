@@ -68,7 +68,7 @@ const NoInternetStepPage = ({
       setTimeout(openContactInfoModal, 1000);
     } else {
       const contactInfo = JSON.parse(getSessionValue('contactInfo'));
-      persistContactData(contactInfo, lastTest.id)
+      persistContactData(contactInfo, lastTest)
         .catch(notifyError);
     }
   }, []);
@@ -116,7 +116,7 @@ const NoInternetStepPage = ({
       </div>
       <ContactInfoModal isOpen={isContactModalOpen}
                         closeModal={handleCloseModal}
-                        speedTestId={lastTest.id}
+                        speedTest={lastTest}
       />
     </div>
   )

@@ -57,15 +57,17 @@ const SpeedTestResultsStepPage = ({
   const {isMediumSizeScreen} = useViewportSizes();
   const [hasSubmittedInfo, setHasSubmittedInfo] = useState(isKeyInSession('contactInfo') ? SUBMISSION_STATES.ALREADY_SUBMITTED : SUBMISSION_STATES.MISSING);
   const [loading, setLoading] = useState(true);
+  const canSendContactInfo = Boolean(testResults?.contactToken);
+  const showsContactBanner = canSendContactInfo && (hasSubmittedInfo === SUBMISSION_STATES.MISSING || hasSubmittedInfo === SUBMISSION_STATES.JUST_SUBMITTED);
 
   useEffect(() => {
     setLoading(!testResults);
-    if(testResults) {
+    if(canSendContactInfo) {
       if (hasSubmittedInfo === SUBMISSION_STATES.MISSING) {
         setTimeout(openContactInfoModal, 1000);
       } else {
         const contactInfo = JSON.parse(getSessionValue('contactInfo'));
-        persistContactData(contactInfo, testResults.id)
+        persistContactData(contactInfo, testResults)
           .catch(notifyError);
       }
     }
@@ -86,7 +88,7 @@ const SpeedTestResultsStepPage = ({
 
   const getContainerStyle = () => {
     let style = config.widgetMode ? {...widgetSpeedTestResultsContainerStyle} : {...speedTestResultsContainerStyle};
-    if(!config.widgetMode && hasSubmittedInfo === SUBMISSION_STATES.ALREADY_SUBMITTED) {
+    if(!config.widgetMode && !showsContactBanner) {
       style['paddingTop'] = '8px';
     }
     return style;
@@ -96,7 +98,7 @@ const SpeedTestResultsStepPage = ({
     <div style={getContainerStyle()}>
       { loading ? <CircularProgress size={25} /> :
         <>
-          { (hasSubmittedInfo === SUBMISSION_STATES.MISSING || hasSubmittedInfo === SUBMISSION_STATES.JUST_SUBMITTED) &&
+          { showsContactBanner &&
             <AnimatedBanner>
               {hasSubmittedInfo === SUBMISSION_STATES.JUST_SUBMITTED ? <SubmittedInfoBanner/> : <JoinUsBanner openModal={openContactInfoModal}/>}
             </AnimatedBanner>
@@ -109,7 +111,7 @@ const SpeedTestResultsStepPage = ({
           </div>
           <ContactInfoModal isOpen={isContactModalOpen}
                             closeModal={handleCloseModal}
-                            speedTestId={testResults.id}
+                            speedTest={testResults}
           />
         </>
       }
