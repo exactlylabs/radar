@@ -20,5 +20,9 @@ _Avoid_: delegation, delegated access
 A user who reaches an **Account** through a **Share** without being its **Member**. A guest uses the account, including moving its pods and networks to other accounts they can reach, but does not **Manage** it.
 _Avoid_: delegated user, shared user
 
+**Super user**:
+A Radar staff user who can use and **Manage** every **Account**. A super user who turns this off acts as any other user.
+_Avoid_: admin
+
 **Manage**:
-To rename or delete an **Account**, invite people to it, remove its **Members** or pending invites, or change its **Shares**. Only **Members** manage an account.
+To rename or delete an **Account**, invite people to it, remove its **Members** or pending invites, or change its **Shares**. Only an account's **Members** and **Super users** manage it.
