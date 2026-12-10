@@ -1,7 +1,6 @@
 <%= render partial: "application/components/modals/modal_header",
-           locals: { title: nil, is_custom: true, goes_back: true, go_back_url: get_started_modal_path(submission_id: @submission.id) } %>
+           locals: { title: nil, is_custom: true, goes_back: true, go_back_url: get_started_modal_path } %>
 <%= form_for(@submission, url: get_started_modal_step_2_submit_path, method: :post, data: { public_page_modal_target: 'secondStepForm' }) do |form| %>
-  <input hidden="hidden" name="submission[id]" value="<%= @submission.id %>"/>
   <div class="modals--content-container modals--get-started text-center" data-type="full">
     <h3 class="public--get-started-title">You're almost done</h3>
     <p class="public--get-started-subtitle">Tell us just a little bit about your connection.</p>
