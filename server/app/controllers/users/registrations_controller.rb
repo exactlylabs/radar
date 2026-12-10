@@ -59,7 +59,7 @@ class Users::RegistrationsController < Devise::RegistrationsController
     error = false
     already_joined = false
     @user = User.find_by_email(params[:user][:email])
-    if !@user.valid_password?(params[:user][:password])
+    if !@user&.valid_password?(params[:user][:password])
       error = "Invalid email or password."
     elsif !@user.confirmed?
       return redirect_to new_user_confirmation_path
