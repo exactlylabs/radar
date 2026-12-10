@@ -1,0 +1,69 @@
+require "test_helper"
+
+class AccountSettingsTest < ActionDispatch::IntegrationTest
+  PASSWORD = "user1test1234"
+  TURBO_FORM = { "Accept" => "text/vnd.turbo-stream.html, text/html, application/xhtml+xml" }
+
+  def logs_in?(email, password)
+    reset!
+    post user_session_path, params: { user: { email: email, password: password } }
+    response.location == dashboard_url
+  end
+
+  test "the email form asks for the current password" do
+    sign_in users(:user1)
+
+    get edit_user_email_path
+
+    assert_select "input[type=password][name=?]", "user[current_password]"
+  end
+
+  test "the email form without the current password changes neither the password nor the email" do
+    sign_in users(:user1)
+
+    assert_no_emails do
+      put update_user_email_path, params: { user: { email: "changed@example.com", password: "new-password", password_confirmation: "new-password" } }, headers: TURBO_FORM
+    end
+
+    user = users(:user1).reload
+    assert_equal "user1@e.com", user.email
+    assert_nil user.unconfirmed_email
+    assert logs_in?("user1@e.com", PASSWORD)
+    assert_not logs_in?("user1@e.com", "new-password")
+  end
+
+  test "the email form with a wrong current password changes nothing and says so" do
+    sign_in users(:user1)
+
+    assert_no_emails do
+      put update_user_email_path, params: { user: { email: "changed@example.com", current_password: "wrong-password" } }, headers: TURBO_FORM
+    end
+
+    assert_includes response.body, "Oops! The current password is invalid."
+    user = users(:user1).reload
+    assert_equal "user1@e.com", user.email
+    assert_nil user.unconfirmed_email
+  end
+
+  test "the email form with the current password changes no password" do
+    sign_in users(:user1)
+
+    put update_user_email_path, params: { user: { email: "changed@example.com", current_password: PASSWORD, password: "new-password", password_confirmation: "new-password" } }
+
+    assert_equal "changed@example.com", users(:user1).reload.unconfirmed_email
+    assert logs_in?("user1@e.com", PASSWORD)
+  end
+
+  test "the password form changes no email" do
+    sign_in users(:user1)
+
+    assert_no_emails do
+      put update_authed_user_password_path, params: { user: { email: "changed@example.com", current_password: PASSWORD, password: "new-password", password_confirmation: "new-password" } }, headers: TURBO_FORM
+    end
+
+    user = users(:user1).reload
+    assert_equal "user1@e.com", user.email
+    assert_nil user.unconfirmed_email
+    assert logs_in?("user1@e.com", "new-password")
+  end
+end
