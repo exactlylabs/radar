@@ -2,7 +2,7 @@
 
 class Users::RegistrationsController < Devise::RegistrationsController
   include EmailToConfirmSession
-  prepend_before_action :authenticate_scope!, only: [:edit, :edit_email, :update, :update_email, :destroy]
+  prepend_before_action :authenticate_scope!, only: [:edit, :edit_password, :edit_email, :update, :update_email, :destroy]
   prepend_before_action :set_minimum_password_length, only: [:new, :edit, :edit_email]
   before_action :set_invite, only: [:render_invite_sign_up, :render_invite_sign_in, :sign_from_invite, :create_from_invite]
   before_action :set_auth_holder, only: [:edit]
@@ -173,8 +173,6 @@ class Users::RegistrationsController < Devise::RegistrationsController
   end
 
   def edit_password
-    @resource = resource_class.to_adapter.get!(send(:"current_#{resource_name}").to_key)
-    edit
   end
 
   def update_password
