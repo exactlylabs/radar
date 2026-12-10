@@ -203,7 +203,7 @@
 
     # NOTE FOR FUTURE IMPLEMENTATION: We may need to store the last Scan result in the DB / Redis so the server can render through HTML,
     # otherwise this will need all list population to be done through stimulus controllers.
-    WatchdogPubChannel.broadcast_to(self.client, {event: "access_points_found", payload: data["payload"], client: self.client})
+    WatchdogPubChannel.broadcast_to(self.client, {event: "access_points_found", payload: data["payload"]})
   end
 
   def connection_status_report(data)
@@ -249,7 +249,7 @@
     #   * NotConnectedError -> When trying to perform action that requires a connection to be stabilished
     #   * TimeOutError -> When Trying to connect to an SSID takes longer than the internal time out defined in the watchdog
     Rails.logger.error("#{self.client.unix_user} Action Error: \n#{data["payload"]}")
-    WatchdogPubChannel.broadcast_to(self.client, {event: "action_error_report", payload: data["payload"], client: self.client})
+    WatchdogPubChannel.broadcast_to(self.client, {event: "action_error_report", payload: data["payload"]})
   end
 
   private

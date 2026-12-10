@@ -2,7 +2,10 @@ class WatchdogPubChannel < ApplicationCable::Channel
   # Channel dedicated to provide info on watchdog updates, without exposing the commands part
 
   def subscribed
-    @client = Client.find(params[:id])
+    return reject unless current_user
+    auth_holder = AuthenticationHolder.new(current_user).tap(&:set_all_accounts)
+    @client = ClientPolicy::Scope.new(auth_holder, Client).resolve.find_by(id: params[:id])
+    return reject unless @client
     stream_for @client
   end
 
