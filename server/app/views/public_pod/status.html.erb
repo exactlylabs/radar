@@ -1,4 +1,4 @@
-<%= turbo_frame_tag "public-page-#{@client.unix_user}" do %>
+<%= turbo_frame_tag "public-page-#{@client.unix_user}", data: { controller: "public-pod-status", public_pod_status_url_value: "/update_public_page/#{@client.unix_user}" } do %>
   <div class="public--pod-desktop-container">
     <%= render partial: "public_pod/variants/desktop_status_page", locals: {client: @client} %>
   </div>

@@ -21,6 +21,18 @@ class PodStatusChannelTest < ActionCable::Channel::TestCase
     assert_equal expected.sort, subscription.streams.sort
   end
 
+  test "streams no pod status of an account shared with the user's deleted account" do
+    membership = UsersAccount.create!(user: users(:user1), account: accounts(:exportaccount), joined_at: Time.current)
+    SharedAccount.create!(original_account_id: accounts(:root).id, shared_to_account_id: accounts(:exportaccount).id, shared_at: Time.current)
+    accounts(:exportaccount).update!(deleted_at: Time.current)
+    membership.update!(deleted_at: Time.current)
+    stub_connection(current_user: users(:user1), client: nil)
+
+    subscribe
+
+    assert_no_streams
+  end
+
   test "streams every pod's status to a super user" do
     stub_connection(current_user: users(:superuser1), client: nil)
 
