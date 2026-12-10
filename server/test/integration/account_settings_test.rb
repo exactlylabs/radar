@@ -18,6 +18,18 @@ class AccountSettingsTest < ActionDispatch::IntegrationTest
     put update_authed_user_password_path, params: { user: { current_password: current_password, password: "new-password", password_confirmation: "new-password" } }, headers: TURBO_FORM
   end
 
+  def change_email_to(email)
+    put update_user_email_path, params: { user: { email: email, current_password: PASSWORD } }, headers: TURBO_FORM
+  end
+
+  def email_change_answer(email)
+    change_email_to(email)
+    assert_response :redirect
+    answer = [response.status, response.location, flash.to_h]
+    follow_redirect!
+    answer << without_csrf_tokens(response.body.gsub(email, ""))
+  end
+
   { "email form" => :change_email_with, "password form" => :change_password_with }.each do |form, change|
     test "wrong current passwords on the #{form} lock the account at the maximum attempts" do
       sign_in users(:user1)
@@ -85,6 +97,45 @@ class AccountSettingsTest < ActionDispatch::IntegrationTest
 
     assert_equal "changed@example.com", users(:user1).reload.unconfirmed_email
     assert logs_in?("user1@e.com", PASSWORD)
+  end
+
+  test "the email form answers the same for an address that has a user and a new address" do
+    sign_in users(:user1)
+
+    answer_for_account = email_change_answer(users(:superuser1).email)
+
+    assert_includes answer_for_account.last, "We sent a link to"
+    assert_equal answer_for_account, email_change_answer("new@example.com")
+  end
+
+  test "the email form with an address that has a user changes nothing on that user and tells them" do
+    owner = users(:superuser1)
+    owner_row = owner.attributes
+    sign_in users(:user1)
+
+    assert_emails 1 do
+      change_email_to("SuperUser1@E.com")
+    end
+
+    mail = ActionMailer::Base.deliveries.last
+    assert_equal [owner.email], mail.to
+    assert_includes mail.body.decoded, "Hi, SuperUser1 Test"
+    assert_not_includes mail.body.decoded, "confirmation_token"
+    assert_equal owner_row, owner.reload.attributes
+    assert_equal "user1@e.com", users(:user1).reload.email
+  end
+
+  test "the email form says a blank or malformed email is invalid" do
+    sign_in users(:user1)
+
+    ["", "not-an-email"].each do |email|
+      assert_no_emails do
+        change_email_to(email)
+      end
+
+      assert_includes response.body, "Oops! The email is invalid."
+      assert_nil users(:user1).reload.unconfirmed_email
+    end
   end
 
   test "the password form changes no email" do
