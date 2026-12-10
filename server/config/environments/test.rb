@@ -58,4 +58,6 @@ Rails.application.configure do
 
   # Annotate rendered view with file names.
   # config.action_view.annotate_rendered_view_with_filenames = true
+
+  config.x.client_api_allowed_origins = ["https://speedtest.example.com"]
 end

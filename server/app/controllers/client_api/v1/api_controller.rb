@@ -7,14 +7,7 @@ module ClientApi
       after_action :set_cors_headers
 
       def check_preflight
-        if request.request_method == "OPTIONS"
-          set_client
-          set_cors_headers
-        end
-      end
-
-      def check_allowed_origin
-        @allowed = true
+        head :no_content
       end
 
       protected
@@ -37,17 +30,17 @@ module ClientApi
 
       def set_client
         @widget_client = WidgetClient.where(id: params[:client_id]).first
-        @widget_client ||= WidgetClient.find_by_client_name('ExactlyLabs') # Default ExactlyLabs client
+        @widget_client ||= WidgetClient.find_by_client_name('ExactlyLabs')
+      end
+
+      def check_allowed_origin
+        return if request.origin.nil? || Rails.configuration.x.client_api_allowed_origins.include?(request.origin)
+
+        head :forbidden
       end
 
       def set_cors_headers
-        if request.origin
-          if @allowed
-            response.set_header('Access-Control-Allow-Origin', request.origin)
-          else
-            response.set_header('Access-Control-Allow-Origin', @widget_client.client_urls[0]) # Defaulting to the first allowed url, would force CORS error on browser
-          end
-        end
+        response.set_header('Access-Control-Allow-Origin', request.origin) if request.origin
         response.set_header('Access-Control-Allow-Methods', 'OPTIONS, GET, POST, PUT')
         response.set_header('Access-Control-Allow-Headers', 'Origin, Content-Type')
       end

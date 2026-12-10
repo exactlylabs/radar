@@ -31,6 +31,16 @@ module Radar
 
     config.active_storage.analyzers = []
 
+    config.x.client_api_allowed_origins = [
+      "https://speed.radartoolkit.com",
+      "https://speed.exactlylabs.com",
+      "https://speedtest.exactlylabs.com",
+      "https://speedtest.staging.exactlylabs.com",
+      "https://speed.staging.exactlylabs.com",
+      "https://speedtest-staging.exactlylabs.com",
+      "https://speed.staging.radartoolkit.com",
+    ]
+
     if ENV["CPU_PROFILER"].present?
       # call ./scripts/flamegraph.sh to generate flamegraphs from the dumps
       config.middleware.use StackProf::Middleware, enabled: true, interval: 1000, save_every: 1, mode: :cpu, raw: true
