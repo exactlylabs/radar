@@ -1,5 +1,6 @@
   class WatchdogChannel < ApplicationCable::Channel
   def subscribed
+    return reject unless client
     stream_from WatchdogChannel.watchdog_stream_name self.client
   end
 

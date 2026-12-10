@@ -28,6 +28,24 @@ class ApplicationCable::ConnectionTest < ActionCable::Connection::TestCase
     assert_equal users(:user1), connection.current_user
   end
 
+  test "identifies a browser socket by the user its session holds" do
+    connect "/cable", **browser_with_session(users(:user1))
+
+    assert_equal users(:user1), connection.current_user
+  end
+
+  test "rejects a browser socket whose session user is locked" do
+    users(:user1).lock_access!(send_instructions: false)
+
+    assert_reject_connection { connect "/cable", **browser_with_session(users(:user1)) }
+  end
+
+  test "rejects a browser socket whose session user has not confirmed the email" do
+    users(:user1).update!(confirmed_at: nil)
+
+    assert_reject_connection { connect "/cable", **browser_with_session(users(:user1)) }
+  end
+
   test "connects the pod agent handshake as its pod" do
     connect "/api/v1/clients/ws", headers: agent_handshake("pod1:pod1-secret")
 
@@ -104,6 +122,13 @@ class ApplicationCable::ConnectionTest < ActionCable::Connection::TestCase
 
   def browser(user)
     { headers: { "User-Agent" => BROWSER_AGENT, "Origin" => "http://example.org" }, env: { "warden" => warden(user) } }
+  end
+
+  def browser_with_session(user)
+    manager = Warden::Manager.new(nil) { |config| config.merge!(Devise.warden_config) }
+    warden = Warden::Proxy.new({ "rack.session" => {} }, manager)
+    warden.session_serializer.store(user, :user)
+    browser(nil).merge(env: { "warden" => warden })
   end
 
   def agent_handshake(credential)
