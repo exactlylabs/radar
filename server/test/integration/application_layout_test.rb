@@ -24,6 +24,15 @@ class ApplicationLayoutTest < ActionDispatch::IntegrationTest
     assert_equal USER_EMAIL, string_literal_after("userEmail: ", script_containing("currentUserEmail"))
   end
 
+  test "layout script carries an empty user email when signed out" do
+    sign_out @user
+
+    get new_user_session_path
+
+    assert_response :ok
+    assert_equal "", string_literal_after("userEmail: ", script_containing("currentUserEmail"))
+  end
+
   private
 
   def script_containing(text)
