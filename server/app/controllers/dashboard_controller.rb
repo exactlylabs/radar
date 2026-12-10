@@ -386,16 +386,10 @@ class DashboardController < ApplicationController
   end
 
   def set_client
-    @client = Client.find_by_unix_user(params[:pod_id] || params[:id])
-    if !@client
-      raise ActiveRecord::RecordNotFound.new("Couldn't find Pod with 'id'=#{params[:pod_id]}", Client.name, params[:pod_id])
-    end
+    @client = policy_scope(Client).find_by!(unix_user: params[:pod_id] || params[:id])
   end
 
   def set_network
-    @network = Location.find(params[:id])
-    if !@network
-      raise ActiveRecord::RecordNotFound.new("Couldn't find Network with 'id'=#{params[:id]}", Location.name, params[:id])
-    end
+    @network = policy_scope(Location).find(params[:id])
   end
 end
