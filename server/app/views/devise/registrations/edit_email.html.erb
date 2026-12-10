@@ -9,6 +9,11 @@
       <% end %>
     </div>
 
+    <div class="w-25">
+      <div class="forms--label">Current Password</div>
+      <%= f.password_field :current_password, autocomplete: "current-password", class: "form-control forms--text-input w-100", placeholder: "Current password" %>
+    </div>
+
     <div id="kt_signin_email_button" class="d-flex flex-row justify-content-start align-items-center">
       <a href="<%= edit_user_registration_path %>"
         class="custom-button custom-button--sm custom-button--secondary me-4"
