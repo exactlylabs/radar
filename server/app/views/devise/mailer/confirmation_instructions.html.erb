@@ -27,13 +27,17 @@
     <div id="main" style="margin: 29px auto 32px; width: 570px; text-align: center">
       <div style="color: #110E4C; text-align: left">
         <p class="font-bold" style="font-size: 16px; margin-bottom: 16px">
-          Hi, <%= @resource.email %>
+          Hi, <%= @email %>
         </p>
         <p style="font-size: 15px">
-          Welcome to Radar! Please click the button below to confirm your
-          account email.
+          <% if @resource.pending_reconfirmation? %>
+            Please click the button below to confirm your new email.
+          <% else %>
+            Welcome to Radar! Please click the button below to confirm your
+            account email.
+          <% end %>
         </p>
-        <%= link_to 'Confirm my account', confirmation_url(@resource, confirmation_token: @token), class: 'font-bold', style: 'background-color: #4B7BE5; color: white; font-size: 15px; text-decoration: none; display: block; width: max-content; height: 20px; border: none; border-radius: 6px; padding: 12px 24px; margin: 48px auto 64px;' %>
+        <%= link_to 'Confirm my email', confirmation_url(@resource, confirmation_token: @token), class: 'font-bold', style: 'background-color: #4B7BE5; color: white; font-size: 15px; text-decoration: none; display: block; width: max-content; height: 20px; border: none; border-radius: 6px; padding: 12px 24px; margin: 48px auto 64px;' %>
       </div>
       <div style="background-color: #F6F8FA; height: 2px; margin: 24px auto"></div>
       <p style="color: #B5B5C3; font-size: 14px">

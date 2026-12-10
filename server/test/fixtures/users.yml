@@ -4,6 +4,7 @@ user1:
   email: user1@e.com
   encrypted_password: <%= Devise::Encryptor.digest(User, 'user1test1234') %>
   super_user: false
+  confirmed_at: <%= Time.current %>
 
 superuser1:
   id: 1
@@ -12,3 +13,4 @@ superuser1:
   email: superuser1@e.com
   encrypted_password: <%= Devise::Encryptor.digest(User, 'superusertest1234') %>
   super_user: true
+  confirmed_at: <%= Time.current %>

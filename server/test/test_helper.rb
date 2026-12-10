@@ -52,7 +52,7 @@ class ActiveSupport::TestCase
   end
 
   def mobile_user(email)
-    User.create!(email: email, pods_access: false)
+    User.create!(email: email, pods_access: false, confirmed_at: Time.current)
   end
 
   def mobile_user_device(email, device_id=nil)
@@ -63,6 +63,12 @@ class ActiveSupport::TestCase
 
   def scan_session(m_user)
     MobileScanSession.create!(mobile_user_device: m_user)
+  end
+
+  def invite_token(email)
+    secret = SecureRandom.alphanumeric(16)
+    invite = Invite.create!(first_name: "Invited", last_name: "User", email: email, account: accounts(:root), sent_at: Time.current, token: secret)
+    "#{invite.id}#{secret}"
   end
 
   def verification_code(email, m_user: nil, device_id: nil, reason: :new_token)

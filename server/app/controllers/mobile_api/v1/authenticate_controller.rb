@@ -37,7 +37,7 @@ module MobileApi::V1
         code.expire!
         user = User.find_by_email(code.email)
         if user.nil?
-          user = User.create!(email: code.email, pods_access: false)
+          user = User.create!(email: code.email, pods_access: false, confirmed_at: Time.current)
         end
         device_session = user.mobile_user_devices.find_by_device_id(code.device_id)
         if device_session.nil?

@@ -10,27 +10,14 @@ class Users::RegistrationsController < Devise::RegistrationsController
   def create
     error = false
     begin
-      User.transaction do
-        @user = User.find_by(pods_access: false, email: user_params[:email])
-        if @user.present?
-          _params = {pods_access: true}.merge(user_params)
-          @user.update!(_params)
-        else
-          @user = User.create! user_params
-        end
-        # Nit: no need to actually call @user.avatar.attach
-        # because it actually already does it in the create statement.
-        # What's more, it actually creates a PurgeJob if you do both
-        # create() with avatar + attach(), so it ends up deleting the attachment.
-      end
+      @user = User.sign_up!(user_params)
     rescue ActiveRecord::RecordInvalid => invalid
       error = invalid.record.errors
     end
     respond_to do |format|
       if !error
-        sign_in @user
         set_cookie(:ftue_onboarding_modal, true)
-        format.html { redirect_to dashboard_path, notice: "Registered successfully" }
+        format.html { redirect_to new_user_confirmation_path }
       else
         format.json { render json: { error: error, status: :unprocessable_entity } }
       end
@@ -42,13 +29,7 @@ class Users::RegistrationsController < Devise::RegistrationsController
     error = false
     begin
       User.transaction do
-        @user = User.find_by(pods_access: false, email: user_params[:email])
-        if @user.present?
-          _params = {pods_access: true}.merge(user_params)
-          @user.update!(_params)
-        else
-          @user = User.create! user_params
-        end
+        @user = User.sign_up!(user_params, email_confirmed: @invite.email.strip.casecmp?(user_params[:email].to_s.strip))
         # Link account and new user together
         @user_account = UsersAccount.create!(user_id: @user.id, account_id: @invite[:account_id], joined_at: Time.now, invited_at: @invite[:sent_at])
         @invite.destroy!
@@ -62,11 +43,13 @@ class Users::RegistrationsController < Devise::RegistrationsController
       AccountNotificationJobs::InviteAcceptedNotification.perform_later(@user_account.account, @user)
     end
     respond_to do |format|
-      if !error
+      if error
+        format.json { render json: { error: error }, status: :unprocessable_entity }
+      elsif @user.confirmed?
         sign_in @user
         format.html { redirect_to dashboard_path(invite: true), notice: "Registered successfully" }
       else
-        format.json { render json: { error: error }, status: :unprocessable_entity }
+        format.html { redirect_to new_user_confirmation_path }
       end
     end
   end
@@ -76,7 +59,13 @@ class Users::RegistrationsController < Devise::RegistrationsController
     error = false
     already_joined = false
     @user = User.find_by_email(params[:user][:email])
-    if @user.valid_password?(params[:user][:password])
+    if !@user.valid_password?(params[:user][:password])
+      error = "Invalid email or password."
+    elsif !@user.confirmed?
+      return redirect_to new_user_confirmation_path
+    elsif !@user.active_for_authentication?
+      error = I18n.t("devise.failure.#{@user.inactive_message}")
+    else
       @user_account = UsersAccount.find_by(user_id: @user.id, account_id: @invite[:account_id])
       if @user_account.nil?
         begin
@@ -93,8 +82,6 @@ class Users::RegistrationsController < Devise::RegistrationsController
         already_joined = true
         @invite.destroy!
       end
-    else
-      error = "Invalid email or password."
     end
 
     respond_to do |format|

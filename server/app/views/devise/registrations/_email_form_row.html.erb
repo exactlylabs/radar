@@ -3,6 +3,9 @@
     <div id="kt_signin_email">
       <div class="forms--label">Email Address</div>
       <div class="regular-text my-2"><%= current_user.email %></div>
+      <% if current_user.pending_reconfirmation? %>
+        <div class="additional-text">We sent a link to <%= current_user.unconfirmed_email %>. Your email changes when you click it.</div>
+      <% end %>
     </div>
 
     <div id="kt_signin_email_button" class="ms-auto">
