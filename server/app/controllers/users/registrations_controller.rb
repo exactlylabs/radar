@@ -61,14 +61,14 @@ class Users::RegistrationsController < Devise::RegistrationsController
   def sign_from_invite
     error = false
     already_joined = false
-    @user = User.find_by_email(params[:user][:email])
-    if !@user&.valid_password?(params[:user][:password])
+    password = params[:user][:password]
+    @user = User.find_for_database_authentication(email: params[:user][:email])
+    take_as_long_as_a_password_check(password) if @user.nil?
+    if !@user&.valid_for_authentication? { @user.valid_password?(password) }
       error = "Invalid email or password."
     elsif !@user.confirmed?
       remember_email_to_confirm(@user.email)
       return redirect_to new_user_confirmation_path
-    elsif !@user.active_for_authentication?
-      error = I18n.t("devise.failure.#{@user.inactive_message}")
     else
       @user_account = UsersAccount.find_by(user_id: @user.id, account_id: @invite[:account_id])
       if @user_account.nil?
@@ -261,6 +261,10 @@ class Users::RegistrationsController < Devise::RegistrationsController
   end
 
   private
+
+  def take_as_long_as_a_password_check(password)
+    User.new.password = password
+  end
 
   def user_params
     params.require(:user).permit(:first_name, :last_name, :email, :password, :terms, :avatar)

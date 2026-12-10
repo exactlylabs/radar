@@ -24,9 +24,6 @@ class User < ApplicationRecord
   before_update :generate_confirmation_token, if: -> { will_save_change_to_confirmed_at?(to: nil) }
   after_commit :send_confirmation_instructions, on: :update, if: -> { saved_change_to_confirmed_at?(to: nil) }
 
-  # A web user's email tells its owner and returns the sign up unsaved, so the
-  # answer is the same as for a new email. A mobile app user with this email
-  # becomes the web user, with the typed password only when the email is confirmed.
   def self.sign_up!(attributes, email_confirmed: false)
     user = new(attributes.merge(pods_access: true))
     user.validate
