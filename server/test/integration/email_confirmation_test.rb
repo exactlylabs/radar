@@ -179,7 +179,7 @@ class EmailConfirmationTest < ActionDispatch::IntegrationTest
     sign_in user
 
     assert_emails 1 do
-      put update_user_email_path, params: { user: { email: "changed@example.com" } }
+      put update_user_email_path, params: { user: { email: "changed@example.com", current_password: "user1test1234" } }
     end
 
     user.reload
