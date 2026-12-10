@@ -203,7 +203,6 @@ export default class extends Controller {
     e.preventDefault();
     this.errorMessageTarget.setAttribute('hidden', 'hidden');
     const formData = new FormData();
-    formData.append('submission[id]', document.querySelector('input[name="submission[id]"]').value);
     formData.append('submission[isp]', document.getElementById('isp').value);
     const connectionType = document.querySelector('input[name="submission[connection_type]"]:checked');
     if(connectionType) formData.append('submission[connection_type]', connectionType.value);

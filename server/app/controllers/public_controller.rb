@@ -2,6 +2,8 @@ require "net/http"
 require "json"
 
 class PublicController < PublicApplicationController
+  GET_STARTED_DRAFT_SESSION_KEY = :get_started_submission_id
+
   layout "landing", only: [:landing]
   after_action :send_event_to_amplitude, only: [:landing]
 
@@ -12,19 +14,11 @@ class PublicController < PublicApplicationController
   end
 
   def get_started_modal
-    if params[:submission_id].present?
-      @submission = PublicPageContactSubmission.find(params[:submission_id])
-    else
-      @submission = PublicPageContactSubmission.new
-    end
+    @submission = visitor_submission || PublicPageContactSubmission.new
   end
 
   def get_started_modal_step_1_submit
-    if params[:submission][:id].present?
-      @submission = PublicPageContactSubmission.find(params[:submission][:id])
-    else
-      @submission = PublicPageContactSubmission.new
-    end
+    @submission = visitor_submission || PublicPageContactSubmission.new
     @submission.first_name = params[:submission][:first_name]
     @submission.last_name = params[:submission][:last_name]
     @submission.email = params[:submission][:email]
@@ -43,6 +37,7 @@ class PublicController < PublicApplicationController
     @submission.business_name = params[:submission][:business_name]
     respond_to do |format|
       if @submission.save
+        session[GET_STARTED_DRAFT_SESSION_KEY] = @submission.id
         format.turbo_stream
       else
         render :get_started_modal
@@ -54,7 +49,9 @@ class PublicController < PublicApplicationController
   end
 
   def get_started_modal_step_2_submit
-    @submission = PublicPageContactSubmission.find(params[:submission][:id])
+    @submission = visitor_submission
+    return head :not_found if @submission.nil?
+
     @submission.step_2_completed = true
     @submission.isp = params[:submission][:isp]
     @submission.connection_type = params[:submission][:connection_type].to_i
@@ -64,6 +61,7 @@ class PublicController < PublicApplicationController
     @submission.service_satisfaction = params[:submission][:service_satisfaction]&.to_i || nil
     respond_to do |format|
       if @submission.save
+        session.delete(GET_STARTED_DRAFT_SESSION_KEY)
         begin
           PublicSubmissionMailer.with(submission: @submission).new_submission.deliver_later
         rescue => e
@@ -77,13 +75,8 @@ class PublicController < PublicApplicationController
   end
 
   private
-  def public_page_contact_submission_params
-    params.require(:submission)
-          .permit(:id, :first_name, :last_name,
-                  :email, :phone_number, :state,
-                  :county, :consumer_type, :connection_type,
-                  :service_satisfaction, :comments, :business_name,
-                  :isp, :download_speed, :upload_speed, :number_of_connections)
+  def visitor_submission
+    PublicPageContactSubmission.find_by(id: session[GET_STARTED_DRAFT_SESSION_KEY])
   end
 
   def send_event_to_amplitude

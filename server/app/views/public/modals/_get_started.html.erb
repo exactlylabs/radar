@@ -4,7 +4,6 @@
            locals: { title: nil, is_custom: true }
 %>
 <%= form_for(@submission, url: get_started_modal_step_1_submit_path, method: :post, data: { public_page_modal_target: 'firstStepForm' }) do |form| %>
-  <input hidden="hidden" name="submission[id]" value="<%= @submission.id %>"/>
   <div class="modals--content-container modals--get-started text-center" data-type="full">
     <h3 class="public--get-started-title">Join the program</h3>
     <p class="public--get-started-subtitle">Please fill in the form with your details</p>
