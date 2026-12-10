@@ -15,10 +15,8 @@ export default class extends Controller {
     this.element.classList.add('disabled');
     const token = document.getElementsByName("csrf-token")[0].content;
     fetch('/exports/all', {
-      method: 'GET',
-      headers: {
-        headers: { "X-CSRF-Token": token },
-      }
+      method: 'POST',
+      headers: { "X-CSRF-Token": token }
     })
       .then(res => res.json())
       .then(res => {
