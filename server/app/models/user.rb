@@ -46,13 +46,14 @@ class User < ApplicationRecord
   end
 
   def shared_accounts
+    member_accounts = self.accounts.not_deleted.merge(UsersAccount.not_deleted)
     Account
       .not_deleted
       .joins("JOIN shared_accounts ON shared_accounts.original_account_id = accounts.id")
       .where(
-        shared_accounts: {shared_to_account_id: self.accounts}
+        shared_accounts: {shared_to_account_id: member_accounts}
       )
-      .where.not(id: self.accounts)
+      .where.not(id: member_accounts)
   end
 
   def has_pending_downloads

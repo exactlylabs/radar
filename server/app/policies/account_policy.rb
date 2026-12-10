@@ -13,6 +13,8 @@ class AccountPolicy < ApplicationPolicy
  	            FROM accounts
               JOIN users_accounts ua ON ua.account_id = accounts.id
               WHERE ua.user_id = :user_id
+                AND ua.deleted_at IS NULL
+                AND accounts.deleted_at IS NULL
             )
 
             SELECT id FROM user_accounts
