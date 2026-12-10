@@ -35,12 +35,12 @@
           environment: "production",
         });
         <% if current_account.present? %>
-          Sentry.setContext("account", { id: <%= current_account.id %>, name: "<%= current_account.name %>" });
+          Sentry.setContext("account", { id: <%= current_account.id %>, name: <%= raw current_account.name.to_json %> });
         <% end %>
         <% if user_signed_in? %>
           Sentry.setUser({
             id: <%= current_user.id %>,
-            email: "<%= current_user.email %>"
+            email: <%= raw current_user.email.to_json %>
           });
         <% end %>
       </script>
@@ -54,7 +54,7 @@
           banner.className = banner.className.replace("invisible", "");
         }
 
-        const userEmailEvent = new CustomEvent('currentUserEmail', { detail: { userEmail: '<%= current_user&.email || nil %>' } });
+        const userEmailEvent = new CustomEvent('currentUserEmail', { detail: { userEmail: <%= raw((current_user&.email || "").to_json) %> } });
         window.dispatchEvent(userEmailEvent);
       };
     </script>
