@@ -24,7 +24,7 @@ class EmailConfirmationTest < ActionDispatch::IntegrationTest
     assert_response :redirect
     answer = [response.status, response.location, flash.to_h, response.cookies.keys.sort]
     follow_redirect!
-    answer << response.body.gsub(email, "").gsub(/(name="authenticity_token" value=|name="csrf-token" content=)"[^"]+"/, '\1""')
+    answer << without_csrf_tokens(response.body.gsub(email, ""))
     post user_confirmation_path
     answer + [response.status, response.location, flash.to_h]
   end

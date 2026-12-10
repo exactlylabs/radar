@@ -86,4 +86,8 @@ class ActiveSupport::TestCase
   def serialize_datetime(dt)
     dt.in_time_zone("UTC").strftime("%Y-%m-%dT%H:%M:%S.%LZ")
   end
+
+  def without_csrf_tokens(page)
+    page.gsub(/(name="authenticity_token" value=|name="csrf-token" content=)"[^"]+"/, '\1""')
+  end
 end
