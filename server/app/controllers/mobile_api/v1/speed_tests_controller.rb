@@ -26,7 +26,8 @@ module MobileApi::V1
     end
 
     def show
-      speed_test = ClientSpeedTest.find(params[:id])
+      speed_test = ClientSpeedTest.from_user(@current_user).find_by(id: params[:id])
+      return render_not_found if speed_test.nil?
 
       render json: serialize_speed_test(speed_test), status: 200
     end
