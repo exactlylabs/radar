@@ -9,11 +9,22 @@ class MobileSpeedTestsTest < ActionDispatch::IntegrationTest
 
   test "when speed test details requested, expect response" do
     m_user = mobile_user_device("test@test.com")
-    s = ClientSpeedTest.create!(download_avg: 100.0, upload_avg: 33.0, latitude: 20.0, longitude: -120, tested_by: 1)
+    s = ClientSpeedTest.create!(download_avg: 100.0, upload_avg: 33.0, latitude: 20.0, longitude: -120, tested_by: 1, mobile_user_device: m_user)
 
     mobile_get(m_user, "/mobile_api/v1/speed_tests/#{s.id}")
 
     assert_response :success
+    assert_equal s.id, @response.parsed_body["id"]
+  end
+
+  test "when another user's speed test details requested, expect not found" do
+    m_user = mobile_user_device("test@test.com")
+    other_user = mobile_user_device("other@test.com")
+    s = ClientSpeedTest.create!(download_avg: 100.0, upload_avg: 33.0, latitude: 20.0, longitude: -120, tested_by: 1, mobile_user_device: other_user)
+
+    mobile_get(m_user, "/mobile_api/v1/speed_tests/#{s.id}")
+
+    assert_response :not_found
   end
 
   test "when new speed test posted, expect job scheduled" do
