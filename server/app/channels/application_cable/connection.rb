@@ -1,19 +1,18 @@
 module ApplicationCable
   class Connection < ActionCable::Connection::Base
-    identified_by :current_account, :client
+    identified_by :current_user, :client
     rescue_from StandardError, with: :report_error
 
     def allow_request_origin?
-      return true if request.headers["Sec-Radar-Tool"] == "true"
-      super
+      pod_request? || super
     end
 
     def connect
-      if request.user_agent.starts_with? "RadarPods"
-        load_client
+      if pod_request?
+        self.client = authenticated_pod
         on_client_connected
       else
-        self.current_account = identify_account
+        self.current_user = logged_in_user
       end
     end
 
@@ -25,36 +24,27 @@ module ApplicationCable
 
     private
 
-    def identify_account
-      # TODO: check this verification method when we implement multi-account views
+    def pod_request?
+      request.user_agent.to_s.start_with?("RadarPods")
+    end
 
-      current_account_id = cookies['radar_current_account_id']
-      # we need some features to work when we are logged out
-      if current_account_id.nil?
-        self.current_account = nil
-      elsif(verified_account = Account.find_by(id: current_account_id))
-        verified_account
-      else
-        reject_unauthorized_connection
+    # Devise hooks throw :warden for a session user who may no longer log in, such as a locked one.
+    def logged_in_user
+      catch(:warden) do
+        user = env["warden"].user
+        return user if user
       end
+      reject_unauthorized_connection
     end
 
     def report_error(error)
       Sentry.capture_exception(error)
     end
 
-    def load_client
-      # Load a Client from the Basic Authorization header
-      token = request.authorization
-      token_key, token_value = token.split(" ")
-      if token_key != "Basic"
-        head :unauthorized
-      end
-      unix_user, secret = token_value.split(":")
-      self.client = Client.find_by_unix_user(unix_user)&.authenticate_secret(secret)
-      if self.client.nil?
-        reject_unauthorized_connection
-      end
+    def authenticated_pod
+      credential = request.authorization&.match(/\ABasic (?<unix_user>[^:]+):(?<secret>.+)\z/)
+      reject_unauthorized_connection unless credential
+      Client.find_by_unix_user(credential[:unix_user])&.authenticate_secret(credential[:secret]) || reject_unauthorized_connection
     end
 
     def on_client_connected

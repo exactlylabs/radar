@@ -1,5 +1,6 @@
 class PodAgentChannel < ApplicationCable::Channel
   def subscribed
+    return reject unless client
     stream_from PodAgentChannel.agent_stream_name self.client
   end
 
