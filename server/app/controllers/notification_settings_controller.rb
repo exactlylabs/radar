@@ -1,6 +1,17 @@
 # frozen_string_literal: true
 
 class NotificationSettingsController < ApplicationController
+  NOTIFICATION_OPTIONS = %w[
+    email_notifications_enabled
+    pod_loses_total_connectivity
+    pod_recovers_total_connectivity
+    pod_loses_partial_connectivity
+    pod_recovers_partial_connectivity
+    significant_speed_variation
+    isp_goes_offline
+    isp_comes_back_online
+  ].freeze
+
   before_action :authenticate_user!
   before_action :set_notification_settings
 
@@ -8,9 +19,11 @@ class NotificationSettingsController < ApplicationController
   end
 
   def toggle_notification_option
+    option_id = params[:option_id]
+    raise ActionController::BadRequest, "Unknown notification option" unless NOTIFICATION_OPTIONS.include?(option_id)
+
     @notice = nil
     is_enabled = params[:is_enabled]
-    option_id = params[:option_id]
     @notice = if update_notification_settings_from_user_all_accounts(option_id, is_enabled)
                 'Your notification settings have been saved.'
               else
