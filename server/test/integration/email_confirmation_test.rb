@@ -24,7 +24,9 @@ class EmailConfirmationTest < ActionDispatch::IntegrationTest
     follow_redirect!
     assert_select "h1", "Confirm your email"
     assert_not User.find_by!(email: "new@example.com").confirmed?
-    assert_equal ["new@example.com"], ActionMailer::Base.deliveries.last.to
+    mail = ActionMailer::Base.deliveries.last
+    assert_equal ["new@example.com"], mail.to
+    assert_includes mail.body.decoded, "Hi, New User"
     get dashboard_path
     assert_redirected_to new_user_session_path
   end
@@ -162,6 +164,16 @@ class EmailConfirmationTest < ActionDispatch::IntegrationTest
     assert_select ".additional-text", /new@example\.com/
   end
 
+  test "the confirmation email greets a user with no name by the email" do
+    user = mobile_user("app@example.com")
+
+    assert_emails 1 do
+      user.update!(confirmed_at: nil)
+    end
+
+    assert_includes ActionMailer::Base.deliveries.last.body.decoded, "Hi, app@example.com"
+  end
+
   test "changing the email keeps the old one until the new one is confirmed" do
     user = users(:user1)
     sign_in user
@@ -175,7 +187,7 @@ class EmailConfirmationTest < ActionDispatch::IntegrationTest
     assert_equal "changed@example.com", user.unconfirmed_email
     mail = ActionMailer::Base.deliveries.last
     assert_equal ["changed@example.com"], mail.to
-    assert_includes mail.body.decoded, "changed@example.com"
+    assert_includes mail.body.decoded, "Hi, User1 Test"
     get edit_user_registration_path
     assert_includes response.body, "changed@example.com"
   end
