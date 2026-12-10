@@ -14,7 +14,7 @@ class Users::ConfirmationsController < Devise::ConfirmationsController
   protected
 
   def after_confirmation_path_for(resource_name, resource)
-    token = resource.token_to_set_password
+    token = resource.start_setting_password!
     token ? edit_user_password_path(reset_password_token: token) : super
   end
 end

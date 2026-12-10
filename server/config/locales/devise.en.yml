@@ -19,6 +19,8 @@ en:
     mailer:
       account_exists:
         subject: "You already have a Radar account"
+      email_change_attempt:
+        subject: "Someone tried to use your email on Radar"
       confirmation_instructions:
         subject: "Confirmation instructions"
       reset_password_instructions:
