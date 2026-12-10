@@ -1,8 +1,11 @@
 class User < ApplicationRecord
+  AVATAR_CONTENT_TYPES = %w[image/png image/jpeg image/gif image/webp].freeze
+
   devise :database_authenticatable, :registerable,
          :recoverable, :rememberable, :validatable, :lockable, :confirmable
   validates :first_name, :last_name, presence: true, if: Proc.new { |user| user.pods_access? }
   validates_acceptance_of :terms, if: Proc.new { |user| user.pods_access? }
+  validate :avatar_is_a_small_image, if: -> { avatar.attached? && avatar.attachment.new_record? }
 
   has_one_attached :avatar
   has_many_attached :downloads
@@ -101,6 +104,11 @@ class User < ApplicationRecord
   end
 
   private
+  def avatar_is_a_small_image
+    errors.add(:avatar, "must be a PNG, JPEG, GIF or WebP image") unless AVATAR_CONTENT_TYPES.include?(avatar.content_type)
+    errors.add(:avatar, "must be 5 MB or smaller") if avatar.byte_size > 5.megabytes
+  end
+
   def has_pending_download_key(key)
     self.pending_downloads.filter { |p| p.include? key }.size > 0
   end
