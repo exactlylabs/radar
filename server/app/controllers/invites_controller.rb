@@ -34,7 +34,7 @@ class InvitesController < ApplicationController
     respond_to do |format|
       if !duplicate_invite_error && @new_invite.save
         token = "#{@new_invite.id}#{secret}"
-        NotificationsChannel.broadcast_to("#{CHANNELS[:notifications]}_channel_#{@new_invite.email}", {type: "new_invite", account_name: @new_invite.account.name, account_id: @new_invite.account.id, invite_id: @new_invite.id})
+        NotificationsChannel.broadcast_to(@new_invite.email, {type: "new_invite", account_name: @new_invite.account.name, account_id: @new_invite.account.id, invite_id: @new_invite.id})
         InviteMailer.with(invite: @new_invite, account: account_to_use, token: token).invite_email.deliver_later
         @notice = "Invite was successfully created."
         format.turbo_stream

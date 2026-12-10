@@ -7,7 +7,7 @@ class NotificationsChannelTest < ActionCable::Channel::TestCase
     subscribe user_email: users(:superuser1).email
 
     assert subscription.confirmed?
-    assert_equal [NotificationsChannel.broadcasting_for("notifications_channel_user1@e.com")], subscription.streams
+    assert_equal [NotificationsChannel.broadcasting_for("user1@e.com")], subscription.streams
   end
 
   test "streams the subscriber's own notifications when it names no email" do
@@ -16,7 +16,7 @@ class NotificationsChannelTest < ActionCable::Channel::TestCase
     subscribe
 
     assert subscription.confirmed?
-    assert_equal [NotificationsChannel.broadcasting_for("notifications_channel_user1@e.com")], subscription.streams
+    assert_equal [NotificationsChannel.broadcasting_for("user1@e.com")], subscription.streams
   end
 
   test "rejects a socket with no user" do
