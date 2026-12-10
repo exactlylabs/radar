@@ -90,3 +90,33 @@ class ClientSyncNetworkInterfacesTest < ActiveSupport::TestCase
     assert_equal ["10.0.0.9"], client.pod_network_interfaces.find_by(name: "eth0").ips
   end
 end
+
+class ClientStatusBroadcastTest < ActiveSupport::TestCase
+  include ActionCable::TestHelper
+
+  test "a pod going online tells its account's and the all-pods subscribers only its public status" do
+    pod = clients(:pod1)
+
+    pod.update!(online: true)
+
+    status = { "id" => pod.id, "unix_user" => "pod1", "name" => "Pod 1", "online" => true, "test_requested" => false }
+    assert_equal [status], pod_status_messages(accounts(:root))
+    assert_equal [status], pod_status_messages(:all_pods)
+    assert_empty pod_status_messages(accounts(:superaccount))
+  end
+
+  test "a pod with no account tells the all-pods subscribers its public status" do
+    pod = clients(:no_account)
+
+    pod.update!(test_requested: true)
+
+    status = { "id" => pod.id, "unix_user" => "r6782", "name" => "Pod 2", "online" => false, "test_requested" => true }
+    assert_equal [status], pod_status_messages(:all_pods)
+  end
+
+  private
+
+  def pod_status_messages(audience)
+    broadcasts(PodStatusChannel.broadcasting_for(audience)).map { |message| ActiveSupport::JSON.decode(message) }
+  end
+end
