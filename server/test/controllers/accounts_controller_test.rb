@@ -93,6 +93,48 @@ class AccountsControllerTest < ActionDispatch::IntegrationTest
     assert_not_nil @account.reload.deleted_at
   end
 
+  test "a former member of a deleted account cannot switch to an account shared with it" do
+    delete account_path(@account)
+
+    assert_raises(ActiveRecord::RecordNotFound) do
+      post switch_accounts_path, params: { id: @shared_with_user_account.id }
+    end
+  end
+
+  test "a former member of a deleted account no longer lists the pods of an account shared with it" do
+    pod = clients(:pod1)
+    pod.update!(account: @shared_with_user_account)
+    cookies[:radar_current_account_id] = "-1"
+    get clients_path(format: :json)
+    assert_includes response.parsed_body.pluck("id"), pod.id
+
+    delete account_path(@account)
+    get clients_path(format: :json)
+
+    assert_response :ok
+    assert_not_includes response.parsed_body.pluck("id"), pod.id
+  end
+
+  test "a former member of a deleted account who had a shared account selected is sent away from its pods" do
+    post switch_accounts_path, params: { id: @shared_with_user_account.id }
+    delete account_path(@account)
+
+    get clients_path(format: :json)
+
+    assert_redirected_to "/dashboard"
+    assert_not_equal @shared_with_user_account.id.to_s, cookies[:radar_current_account_id]
+  end
+
+  test "a former member of a deleted account with no account selected lands on the empty state" do
+    delete account_path(@account)
+    cookies.delete(:radar_current_account_id)
+
+    get dashboard_path
+
+    assert_response :ok
+    assert_select "h3", "Let's set up your account"
+  end
+
   test "a super user opens the rename, delete and add member forms of an account they are not a member of" do
     sign_in users(:superuser1)
 
