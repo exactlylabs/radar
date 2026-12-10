@@ -17,9 +17,11 @@
         </div>
       </div>
     </div>
-    <div class="d-flex flex-row flex-wrap justify-content-evenly">
-      <%= link_to 'Remove User', users_account_path(user_account, type: 'UsersAccount'), method: :delete, data: { confirm: 'Are you sure?' }, class: "custom-button custom-button--sm custom-button--secondary-light-danger" %>
-    </div>
+    <% if managed_accounts.exists?(user_account.account_id) %>
+      <div class="d-flex flex-row flex-wrap justify-content-evenly">
+        <%= link_to 'Remove User', users_account_path(user_account, type: 'UsersAccount'), method: :delete, data: { confirm: 'Are you sure?' }, class: "custom-button custom-button--sm custom-button--secondary-light-danger" %>
+      </div>
+    <% end %>
   </div>
   <!--end::Card title-->
   <!--end::Card header-->

@@ -1,19 +1,21 @@
 <div class="tables--filters-container">
 
-  <%= render partial: "application/components/tables/multi_row_actions", 
-      locals: {
-        menu_id: 'members-multi-row-actions-menu',
-        options: [
-          'Remove'
-        ],
-        actions: [
-          'click->multi-row-table#bulkDeleteMembers',
-        ],
-        urls: [
-          bulk_delete_users_account_index_path
-        ]
-      }
-  %>
+  <% if manages_members %>
+    <%= render partial: "application/components/tables/multi_row_actions",
+        locals: {
+          menu_id: 'members-multi-row-actions-menu',
+          options: [
+            'Remove'
+          ],
+          actions: [
+            'click->multi-row-table#bulkDeleteMembers',
+          ],
+          urls: [
+            bulk_delete_users_account_index_path
+          ]
+        }
+    %>
+  <% end %>
 
   <% if current_account.is_all_accounts? %>
     <%= render partial: "application/components/tables/filter",

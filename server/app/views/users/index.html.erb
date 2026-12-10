@@ -1,3 +1,4 @@
+<% manages_members = current_account.is_all_accounts? ? managed_accounts.exists? : managed_accounts.exists?(current_account.id) %>
 <!--begin::Toolbar-->
 <div class="toolbar" id="kt_toolbar">
   <div class="d-flex flex-stack flex-wrap flex-sm-nowrap">
@@ -15,14 +16,16 @@
       <!--end::Breadcrumb-->
     </div>
     <!--end::Info-->
-    <div class="d-flex align-items-center flex-nowrap text-nowrap py-1">
-      <%= link_to "Add User", invite_modal_invites_path, { class: "custom-button custom-button--sm custom-button--primary", data: { "turbo-frame" => "add_user_modal" } } %>
-    </div>
+    <% if manages_members %>
+      <div class="d-flex align-items-center flex-nowrap text-nowrap py-1">
+        <%= link_to "Add User", invite_modal_invites_path, { class: "custom-button custom-button--sm custom-button--primary", data: { "turbo-frame" => "add_user_modal" } } %>
+      </div>
+    <% end %>
   </div>
 </div>
 <!--end::Toolbar-->
 <div class="post fs-6 d-flex flex-column" id="kt_post" data-controller="multi-row-table">
-  <% if !current_account.is_all_accounts? %>
+  <% if !current_account.is_all_accounts? && manages_members %>
     <%= render partial: "application/components/tabs/page_tabs",
         locals: {
           tabs: [
@@ -32,7 +35,7 @@
         }
      %>
   <% end %>
-  <%= render partial: "users/users_table_filters" %>
+  <%= render partial: "users/users_table_filters", locals: { manages_members: manages_members } %>
   <!--begin::Container-->
   <!-- render partial: "users/users_table", locals: { users_accounts: users_accounts, invited_users: invited_users } -->
   <%= render partial: "application/components/tables/generic_table",
@@ -40,7 +43,7 @@
         table_id: "users_table",
         type: TablesHelper::TableTypes::MEMBERS,
         titles: [
-          { text: 'Checkbox', hidden: true },
+          { text: manages_members ? 'Checkbox' : nil, hidden: true },
           { text: 'Name', sort: 'name', sort_action: 'click->table#sortBy' },
           { text: 'Account', hidden: !current_account.is_all_accounts? },
           { text: 'Invited' },

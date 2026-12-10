@@ -39,7 +39,7 @@
                   data-select2-id="select2-data-account_id"
                   tabindex="-1"
           >
-            <% policy_scope(Account).each do |account| %>
+            <% managed_accounts.each do |account| %>
               <%= render partial: "clients/client_select_option", locals: { option: account, selected: params[:account_id]&.to_i == account.id } %>
             <% end %>
           </select>
