@@ -16,7 +16,7 @@
   %>
   <div class="sidebar--horizontal-divider"></div>
   <div id="sidebar--accounts-list-wrapper" data-action="scroll->sidebar#closeMenusOnScroll">
-    <% accounts = AccountPolicy::ScopeWithoutShared.new(@auth_holder, Account).resolve %>
+    <% accounts = managed_accounts %>
     <% accounts.order("LOWER(name)").each do |account| %>
       <%= render partial: "application/components/sidebar/account_item",
           locals: {

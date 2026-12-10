@@ -135,6 +135,16 @@ class AccountsControllerTest < ActionDispatch::IntegrationTest
     assert_select "h3", "Let's set up your account"
   end
 
+  test "the accounts menu lists the user's accounts with their options and shared accounts as shared" do
+    get users_account_index_path
+
+    assert_response :ok
+    assert_select "[id=?]", "sidebar--account-container@#{@account.id}"
+    assert_select "[id=?]", "sidebar--account-item-options-icon@#{@account.id}"
+    assert_select "[id=?]", "sidebar--account-container-shared@#{@shared_with_user_account.id}"
+    assert_select "[id=?]", "sidebar--account-container@#{@shared_with_user_account.id}", count: 0
+  end
+
   test "a super user opens the rename, delete and add member forms of an account they are not a member of" do
     sign_in users(:superuser1)
 
