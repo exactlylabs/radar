@@ -29,6 +29,50 @@ class EmailConfirmationTest < ActionDispatch::IntegrationTest
     assert_redirected_to new_user_session_path
   end
 
+  test "the confirmation page after sign up shows the email and sends a new link without asking for it" do
+    post "/users/register", params: sign_up_params("new@example.com")
+    follow_redirect!
+
+    assert_select "input[type=email]", 0
+    assert_select ".additional-text", /new@example\.com/
+    assert_emails 1 do
+      post user_confirmation_path
+    end
+    assert_equal ["new@example.com"], ActionMailer::Base.deliveries.last.to
+    assert_redirected_to new_user_confirmation_path
+  end
+
+  test "a new user who logs in before clicking the link gets a new link without typing the email" do
+    post "/users/register", params: sign_up_params("new@example.com")
+    reset!
+
+    log_in("new@example.com")
+    follow_redirect!
+
+    assert_select ".additional-text", /new@example\.com/
+    assert_emails 1 do
+      post user_confirmation_path
+    end
+    assert_equal ["new@example.com"], ActionMailer::Base.deliveries.last.to
+  end
+
+  test "the confirmation page without a log in never tells if an email has an account" do
+    post "/users/register", params: sign_up_params("new@example.com")
+    reset!
+
+    get new_user_confirmation_path
+    assert_select "input[type=email]", 0
+    assert_select "a[href=?]", new_user_session_path
+
+    assert_no_emails do
+      post user_confirmation_path, params: { user: { email: "new@example.com" } }
+    end
+    answer_for_account = [response.location, flash[:notice]]
+    post user_confirmation_path, params: { user: { email: "nobody@example.com" } }
+    assert_equal answer_for_account, [response.location, flash[:notice]]
+    assert_redirected_to new_user_session_path
+  end
+
   test "a new user who logs in before clicking the confirmation link goes to the confirmation page" do
     post "/users/register", params: sign_up_params("new@example.com")
 
@@ -95,6 +139,8 @@ class EmailConfirmationTest < ActionDispatch::IntegrationTest
     end
 
     assert_redirected_to new_user_confirmation_path
+    follow_redirect!
+    assert_select ".additional-text", /other@example\.com/
     user = User.find_by!(email: "other@example.com")
     assert_not user.confirmed?
     assert UsersAccount.exists?(user: user, account: accounts(:root))
@@ -110,6 +156,10 @@ class EmailConfirmationTest < ActionDispatch::IntegrationTest
 
     assert_redirected_to new_user_confirmation_path
     assert_not UsersAccount.exists?(user: User.find_by!(email: "new@example.com"))
+    reset!
+    post "/users/sign_in_from_invite", params: { user: { email: "new@example.com", password: PASSWORD }, token: token }, headers: { "Accept" => "*/*" }
+    follow_redirect!
+    assert_select ".additional-text", /new@example\.com/
   end
 
   test "changing the email keeps the old one until the new one is confirmed" do

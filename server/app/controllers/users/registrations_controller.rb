@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 class Users::RegistrationsController < Devise::RegistrationsController
+  include UnconfirmedUserSession
   prepend_before_action :authenticate_scope!, only: [:edit, :edit_email, :update, :update_email, :destroy]
   prepend_before_action :set_minimum_password_length, only: [:new, :edit, :edit_email]
   before_action :set_invite, only: [:render_invite_sign_up, :render_invite_sign_in, :sign_from_invite, :create_from_invite]
@@ -16,6 +17,7 @@ class Users::RegistrationsController < Devise::RegistrationsController
     end
     respond_to do |format|
       if !error
+        remember_unconfirmed_user(@user)
         set_cookie(:ftue_onboarding_modal, true)
         format.html { redirect_to new_user_confirmation_path }
       else
@@ -49,6 +51,7 @@ class Users::RegistrationsController < Devise::RegistrationsController
         sign_in @user
         format.html { redirect_to dashboard_path(invite: true), notice: "Registered successfully" }
       else
+        remember_unconfirmed_user(@user)
         format.html { redirect_to new_user_confirmation_path }
       end
     end
@@ -62,6 +65,7 @@ class Users::RegistrationsController < Devise::RegistrationsController
     if !@user&.valid_password?(params[:user][:password])
       error = "Invalid email or password."
     elsif !@user.confirmed?
+      remember_unconfirmed_user(@user)
       return redirect_to new_user_confirmation_path
     elsif !@user.active_for_authentication?
       error = I18n.t("devise.failure.#{@user.inactive_message}")
