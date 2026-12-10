@@ -1,15 +1,17 @@
 <div class="tables--checkbox-container" style="width: <%= widths[0] %>">
-  <div class="form-check form-check-sm form-check-custom form-check-solid justify-content-center">
-    <input id="check-box-user-<%=index %>"
-            class="forms--checkbox"
-            type="checkbox"
-            value="1"
-            data-multi-row-table-target="formCheckBoxInput"
-            data-bulk-release-group-modal-target="formCheckBoxInput"
-            data-action="input->multi-row-table#onCheckBoxChange"
-            data-row-type="<%= row.class.name %>"
-    />
-  </div>
+  <% if managed_accounts.exists?(row.account_id) %>
+    <div class="form-check form-check-sm form-check-custom form-check-solid justify-content-center">
+      <input id="check-box-user-<%=index %>"
+              class="forms--checkbox"
+              type="checkbox"
+              value="1"
+              data-multi-row-table-target="formCheckBoxInput"
+              data-bulk-release-group-modal-target="formCheckBoxInput"
+              data-action="input->multi-row-table#onCheckBoxChange"
+              data-row-type="<%= row.class.name %>"
+      />
+    </div>
+  <% end %>
 </div>
 
 <div class="tables--name-container tables--grows-on-small"
@@ -41,7 +43,9 @@
 </div>
 
 <div class="tables--hides-on-small" style="width: <%= widths[5] %>">
-  <%= link_to "Resend invite", resend_invites_path(id: row.id), class: "custom-button custom-button--primary-light custom-button--sm", method: :post %>
+  <% if managed_accounts.exists?(row.account_id) %>
+    <%= link_to "Resend invite", resend_invites_path(id: row.id), class: "custom-button custom-button--primary-light custom-button--sm", method: :post %>
+  <% end %>
 </div>
 
 <div class="tables--hides-on-small" style="width: <%= widths[6] %>">
