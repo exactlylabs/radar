@@ -20,16 +20,16 @@ class AccountsController < ApplicationController
 
   def onboarding_account
     @error = false
-    shared_to_accounts_ids = params[:shared_to_accounts_ids].present? ? JSON.parse(params[:shared_to_accounts_ids]) : []
+    shared_to_accounts = accessible_shared_to_accounts
     begin
       Account.transaction do
         @account = Account.create! account_params
         now = Time.now
         @user_account = UsersAccount.create!(user_id: current_user.id, account_id: @account.id, joined_at: now, invited_at: now)
-        shared_to_accounts_ids.each do |id|
+        shared_to_accounts.each do |shared_to_account|
           new_shared_account = SharedAccount.new
           new_shared_account.original_account_id = @account.id
-          new_shared_account.shared_to_account_id = id.to_i
+          new_shared_account.shared_to_account_id = shared_to_account.id
           new_shared_account.shared_at = Time.now
           new_shared_account.save!
         end
@@ -48,16 +48,16 @@ class AccountsController < ApplicationController
 
   def create
     error = false
-    shared_to_accounts_ids = params[:shared_to_accounts_ids].present? ? JSON.parse(params[:shared_to_accounts_ids]) : []
+    shared_to_accounts = accessible_shared_to_accounts
     begin
       Account.transaction do
         @account = Account.create! account_params
         now = Time.now
         @user_account = UsersAccount.create!(user_id: current_user.id, account_id: @account.id, joined_at: now, invited_at: now)
-        shared_to_accounts_ids.each do |id|
+        shared_to_accounts.each do |shared_to_account|
           new_shared_account = SharedAccount.new
           new_shared_account.original_account_id = @account.id
-          new_shared_account.shared_to_account_id = id.to_i
+          new_shared_account.shared_to_account_id = shared_to_account.id
           new_shared_account.shared_at = Time.now
           new_shared_account.save!
         end
@@ -141,6 +141,11 @@ class AccountsController < ApplicationController
   private
   def account_params
     params.require(:account).permit(:name, :account_type)
+  end
+
+  def accessible_shared_to_accounts
+    ids = params[:shared_to_accounts_ids].present? ? JSON.parse(params[:shared_to_accounts_ids]) : []
+    policy_scope(Account).find([*ids])
   end
 
   def set_account
