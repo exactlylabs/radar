@@ -157,6 +157,7 @@ export const SpeedTestContextProvider = ({children}) => {
       setAutonomousSystem(speedTest.autonomous_system);
       const result = {
         id: speedTest.id,
+        contactToken: speedTest.contact_token,
         startTimestamp: timestampRef.current,
         downloadValue: downloadRef.current ?? 0.0,
         uploadValue: uploadRef.current ?? 0.0,

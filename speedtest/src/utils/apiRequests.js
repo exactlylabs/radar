@@ -1,11 +1,12 @@
 import { API_URL } from '../constants';
 import { notifyError } from './errors';
 
-export const persistContactData = (data, speedTestId) => {
-  return fetch(`${API_URL}/speed_tests/${speedTestId}`, {
+export const persistContactData = (data, speedTest) => {
+  return fetch(`${API_URL}/speed_tests/${speedTest.id}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
+      contact_token: speedTest.contactToken,
       client_email: data.email,
       client_phone: data.phone,
       client_first_name: data.firstName,
@@ -69,7 +70,7 @@ export const sendRawData = (rawData, startTimestamp, userData, clientId) => {
 export const sendSpeedTestFormInformation = async (userData, clientId) => {
   try {
     const emptySubmission = await sendRawData({}, new Date().toISOString(), userData, clientId);
-    return emptySubmission.id;
+    return { id: emptySubmission.id, contactToken: emptySubmission.contact_token };
   } catch (err) {
     notifyError(err);
     throw new Error(err);
