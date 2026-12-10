@@ -8,6 +8,8 @@ class UsersAccountControllerTest < ActionDispatch::IntegrationTest
     add_member("zed", "zed@members.test")
     add_member("Amy", "amy@members.test")
     add_member("mia", "mia@members.test")
+    @shared_account = Account.create!(name: "Shared Account", account_type: :organization)
+    SharedAccount.create!(original_account_id: @shared_account.id, shared_to_account_id: @account.id, shared_at: Time.now)
     sign_in @user
   end
 
@@ -35,6 +37,29 @@ class UsersAccountControllerTest < ActionDispatch::IntegrationTest
 
       assert_response :bad_request, "order=#{order.inspect}"
     end
+  end
+
+  test "a guest cannot open the sharing page of a shared account" do
+    cookies[:radar_current_account_id] = @shared_account.id.to_s
+
+    assert_raises(ActiveRecord::RecordNotFound) { get users_account_shared_path }
+  end
+
+  test "a member opens the sharing page of their account" do
+    cookies[:radar_current_account_id] = @account.id.to_s
+
+    get users_account_shared_path
+
+    assert_response :ok
+  end
+
+  test "a super user opens the sharing page of an account they are not a member of" do
+    sign_in users(:superuser1)
+    cookies[:radar_current_account_id] = @shared_account.id.to_s
+
+    get users_account_shared_path
+
+    assert_response :ok
   end
 
   private
