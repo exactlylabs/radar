@@ -48,6 +48,16 @@ class SharedUsersAccountControllerTest < ActionDispatch::IntegrationTest
     assert_empty shared_to_account_ids
   end
 
+  test "account sharing changes only shares to accounts the user can access" do
+    SharedAccount.create!(original_account_id: @account.id, shared_to_account_id: @member_account.id, shared_at: Time.now)
+    SharedAccount.create!(original_account_id: @account.id, shared_to_account_id: @outside_account.id, shared_at: Time.now)
+
+    post delegate_shared_users_accounts_path
+
+    assert_response :redirect
+    assert_equal [@outside_account.id], shared_to_account_ids
+  end
+
   test "a guest cannot share a shared account with more accounts" do
     cookies[:radar_current_account_id] = @shared_account.id.to_s
 
