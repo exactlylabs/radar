@@ -10,3 +10,8 @@ category2:
   name: "Category 2"
   color_hex: "#ff0000"
   account: root
+
+other_account_category:
+  name: "Other Category"
+  color_hex: "#00ff00"
+  account: other
