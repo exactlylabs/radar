@@ -1,6 +1,6 @@
 class AccountsController < ApplicationController
   before_action :authenticate_user!
-  before_action :set_account, except: %i[ create, new ]
+  before_action :set_account, only: %i[ edit update delete destroy add_member ]
 
   def new
     @account = Account.new
@@ -149,10 +149,6 @@ class AccountsController < ApplicationController
   end
 
   def set_account
-    if params[:id].nil? || params[:id] == -1
-      @account = nil
-    else
-      @account = policy_scope(Account).find(params[:id])
-    end
+    @account = managed_accounts.find(params[:id])
   end
 end

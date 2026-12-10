@@ -166,9 +166,13 @@ class ApplicationController < ActionController::Base
     cookies[key]
   end
 
-  helper_method :current_account
+  helper_method :current_account, :managed_accounts
 
   protected
+
+  def managed_accounts
+    policy_scope(Account, policy_scope_class: AccountPolicy::ScopeWithoutShared)
+  end
 
   def is_all_accounts_id(account_id)
     account_id == -1 || account_id == "-1"
