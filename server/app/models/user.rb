@@ -59,6 +59,25 @@ class User < ApplicationRecord
     set_reset_password_token if encrypted_password.blank?
   end
 
+  def update_with_password(params)
+    current_password = params.delete(:current_password)
+    if params[:password].blank?
+      params.delete(:password)
+      params.delete(:password_confirmation) if params[:password_confirmation].blank?
+    end
+
+    if valid_for_authentication? { valid_password?(current_password) }
+      update(params)
+    else
+      assign_attributes(params)
+      valid?
+      errors.add(:current_password, current_password.blank? ? :blank : :invalid)
+      false
+    end
+  ensure
+    clean_up_passwords
+  end
+
   def password_required?
     self.pods_access? ? super : false
   end
