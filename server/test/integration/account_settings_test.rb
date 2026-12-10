@@ -29,6 +29,20 @@ class AccountSettingsTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "the password form sends a logged-out visitor to the log in" do
+    get edit_authed_user_password_path
+
+    assert_redirected_to new_user_session_path
+  end
+
+  test "the password form asks for the current password" do
+    sign_in users(:user1)
+
+    get edit_authed_user_password_path
+
+    assert_select "turbo-frame#change_password_modal input[type=password][name=?]", "user[current_password]"
+  end
+
   test "the email form asks for the current password" do
     sign_in users(:user1)
 
