@@ -34,7 +34,7 @@ class CategoriesController < ApplicationController
   def create
     error = nil
     @account_id = params[:category][:account_id] || current_account.id
-    category_account = Account.find(@account_id)
+    category_account = policy_scope(Account).find(@account_id)
     begin
       Category.transaction do
         @category = Category.new category_params
@@ -116,9 +116,9 @@ class CategoriesController < ApplicationController
   end
 
   def import
-    categories_ids = params[:account_categories]
-    import_to_account = params[:import_to] || current_account.id
-    error = import_categories_into_account(categories_ids, import_to_account)
+    categories = policy_scope(Category).find(category_ids_from_param(params[:account_categories]))
+    import_to_account = policy_scope(Account).find(params[:import_to] || current_account.id)
+    error = import_categories_into_account(categories, import_to_account)
 
     respond_to do |format|
       if error.nil?

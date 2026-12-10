@@ -7,7 +7,7 @@ class LocationCategoriesController < ApplicationController
     if notice.nil?
       @account_id = params[:account_id] || current_account.id
       @query = params[:query]
-      @categories = Category.where(account_id: @account_id)
+      @categories = policy_scope(Category).where(account_id: @account_id)
       @add_category = @categories.where(name: @query).empty? if @query.present?
       @categories = @categories.where("name LIKE ?", "%#{@query}%")
     end
@@ -29,7 +29,7 @@ class LocationCategoriesController < ApplicationController
   def open_dropdown
     @notice = nil
     @account_id = params[:account_id]
-    @categories = Category.where(account_id: @account_id)
+    @categories = policy_scope(Category).where(account_id: @account_id)
 
     @notice = "There is no account with given ID." if @categories.empty?
 
@@ -56,14 +56,15 @@ class LocationCategoriesController < ApplicationController
   end
 
   def import
-    categories_ids = params[:account_categories]
-    import_to_account = params[:import_to] || current_account.id
-    error = import_categories_into_account(categories_ids, import_to_account)
+    network_id = params[:network_id]
+    location = network_id.present? ? policy_scope(Location).find(network_id) : Location.new
+    categories = policy_scope(Category).find(category_ids_from_param(params[:account_categories]))
+    import_to_account = policy_scope(Account).find(params[:import_to] || current_account.id)
+    error = import_categories_into_account(categories, import_to_account)
 
     respond_to do |format|
       if error.nil?
-        network_id = params[:network_id]
-        @location = network_id.present? ? Location.find(network_id) : Location.new
+        @location = location
         @notice = "All categories were successfully imported."
       else
         @notice = error
