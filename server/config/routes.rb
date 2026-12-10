@@ -238,7 +238,7 @@ Rails.application.routes.draw do
 
   resources :exports do
     collection do
-      get 'all'
+      post 'all'
     end
   end
 

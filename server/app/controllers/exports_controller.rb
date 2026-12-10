@@ -6,7 +6,6 @@ class ExportsController < ApplicationController
   before_action :authenticate_account_type!
   before_action :check_pending_downloads_type!
 
-  # GET /exports/all
   def all
     filename = "all-data-#{Time.now.to_i}.zip"
     current_pending_downloads = current_user.pending_downloads
