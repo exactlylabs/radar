@@ -33,25 +33,20 @@ module ClientApi
         end
 
         invalidate_cache(@speed_test) if @speed_test.latitude && @speed_test.longitude
-        render json: @speed_test, status: :created
+        render json: { id: @speed_test.id, contact_token: @speed_test.signed_id(purpose: :contact_info) }, status: :created
       end
 
       def update
-        @speed_test = ClientSpeedTest.find(params[:id])
+        @speed_test = ClientSpeedTest.find_signed(params[:contact_token].to_s, purpose: :contact_info)
+        return head :not_found unless @speed_test&.id.to_s == params[:id]
+
         if @speed_test.update(contact_params)
-          render json: @speed_test, status: :ok
+          render json: { id: @speed_test.id }, status: :ok
         else
           render json: @speed_test.errors, status: :unprocessable_entity
         end
       end
 
-      def index
-        @speed_tests = ClientSpeedTest.all.where('tested_by = ?', @widget_client.id)
-        render json: @speed_tests
-      end
-
-      ## VT tiles method now receives some extra parameters
-      # for filters
       def tiles
         x = params[:x].to_i
         y = params[:y].to_i
