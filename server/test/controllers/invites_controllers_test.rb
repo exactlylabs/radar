@@ -149,6 +149,26 @@ class InvitesControllersTest < ActionDispatch::IntegrationTest
     assert_operator @shared_invite.reload.sent_at, :>, @sent_at
   end
 
+  test "from all accounts the invite form lists only accounts the user is a member of" do
+    browse_as @guest, -1
+
+    get invite_modal_invites_path
+
+    assert_response :ok
+    assert_select "select[name=?] option[value=?]", "invite[account_id]", @core_account.id.to_s
+    assert_select "select[name=?] option[value=?]", "invite[account_id]", @shared_account.id.to_s, count: 0
+  end
+
+  test "from all accounts the invite form lists accounts a super user is not a member of" do
+    browse_as @user, -1
+
+    get invite_modal_invites_path
+
+    assert_response :ok
+    assert_select "select[name=?] option[value=?]", "invite[account_id]", @core_account.id.to_s
+    assert_select "select[name=?] option[value=?]", "invite[account_id]", @shared_account.id.to_s
+  end
+
   test "pending invites panel opens for a user with no account" do
     sign_in User.create!(first_name: "No", last_name: "Account", email: "no-account@members.test", password: "password1234", confirmed_at: Time.current)
 
