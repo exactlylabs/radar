@@ -179,7 +179,7 @@ class User < ApplicationRecord
 
   def check_pending_downloads
     if saved_change_to_pending_downloads
-      ExportsChannel.broadcast_to(CHANNELS[:exports], {has_pending_downloads: self.has_pending_downloads});
+      ExportsChannel.broadcast_to(self, {has_pending_downloads: self.has_pending_downloads})
     end
   end
 end
