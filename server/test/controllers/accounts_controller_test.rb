@@ -42,7 +42,83 @@ class AccountsControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a guest gets not found for the rename, delete and add member forms of a shared account" do
+    manage_form_paths(@shared_with_user_account).each do |path|
+      sign_in @user
+
+      assert_raises(ActiveRecord::RecordNotFound, path) { get path }
+    end
+  end
+
+  test "a guest cannot rename a shared account" do
+    assert_raises(ActiveRecord::RecordNotFound) do
+      patch account_path(@shared_with_user_account), params: { account: { name: "Renamed" } }
+    end
+
+    assert_equal "Shared With User Account", @shared_with_user_account.reload.name
+  end
+
+  test "a guest cannot delete a shared account" do
+    assert_raises(ActiveRecord::RecordNotFound) { delete account_path(@shared_with_user_account) }
+
+    assert_nil @shared_with_user_account.reload.deleted_at
+  end
+
+  test "a guest switches to a shared account" do
+    post switch_accounts_path, params: { id: @shared_with_user_account.id }
+
+    assert_response :redirect
+    assert_equal @shared_with_user_account.id.to_s, cookies[:radar_current_account_id]
+  end
+
+  test "a member opens the rename, delete and add member forms of their account" do
+    manage_form_paths(@account).each do |path|
+      get path
+
+      assert_response :ok, path
+    end
+  end
+
+  test "a member renames their account" do
+    patch account_path(@account), params: { account: { name: "Renamed" } }
+
+    assert_response :redirect
+    assert_equal "Renamed", @account.reload.name
+  end
+
+  test "a member deletes their account" do
+    delete account_path(@account)
+
+    assert_response :redirect
+    assert_not_nil @account.reload.deleted_at
+  end
+
+  test "a super user opens the rename, delete and add member forms of an account they are not a member of" do
+    sign_in users(:superuser1)
+
+    manage_form_paths(@shared_with_user_account).each do |path|
+      get path
+
+      assert_response :ok, path
+    end
+  end
+
+  test "a super user renames and deletes an account they are not a member of" do
+    sign_in users(:superuser1)
+
+    patch account_path(@shared_with_user_account), params: { account: { name: "Renamed" } }
+    delete account_path(@shared_with_user_account)
+
+    @shared_with_user_account.reload
+    assert_equal "Renamed", @shared_with_user_account.name
+    assert_not_nil @shared_with_user_account.deleted_at
+  end
+
   private
+
+  def manage_form_paths(account)
+    [edit_account_path(account), delete_account_path(account), add_member_account_path(account)]
+  end
 
   def new_account_params(shared_to_accounts_ids)
     { account: { name: "New Account", account_type: "organization" }, shared_to_accounts_ids: shared_to_accounts_ids.to_json }
