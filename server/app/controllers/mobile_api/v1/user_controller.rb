@@ -32,6 +32,7 @@ module MobileApi::V1
     end
 
     User.transaction do
+      @current_user.skip_reconfirmation!
       @current_user.update(email: code.email)
       code.expire!
     end

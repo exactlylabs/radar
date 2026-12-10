@@ -87,4 +87,14 @@ class MobileAuthenticationApiTest < ActionDispatch::IntegrationTest
     assert user.mobile_account_settings.present?
   end
 
+  test "when token requested for a new email, expect user confirmed without a confirmation email" do
+    device_id = SecureRandom.uuid
+    code = verification_code("test@email.com", device_id: device_id)
+
+    assert_no_emails do
+      post "/mobile_api/v1/authenticate/get_token", params: { device_id: device_id, code: code.code }
+    end
+
+    assert User.find_by_email("test@email.com").confirmed?
+  end
 end

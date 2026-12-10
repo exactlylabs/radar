@@ -32,7 +32,7 @@ FEATURE_FLAGS.each do |flag|
 end
 
 if Rails.env.development? && User.count == 0
-  admin = User.create!(first_name: "admin", last_name: "admin", email: "admin@exactlylabs.com", password: "admin1234", super_user: true)
+  admin = User.create!(first_name: "admin", last_name: "admin", email: "admin@exactlylabs.com", password: "admin1234", super_user: true, confirmed_at: Time.current)
   acc = Account.create!(name: "Admin", superaccount: true)
   UsersAccount.create!(user: admin, account: acc, joined_at: Time.current)
 end

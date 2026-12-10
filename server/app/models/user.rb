@@ -1,8 +1,6 @@
 class User < ApplicationRecord
-  # Include default devise modules. Others available are:
-  # :confirmable, :lockable, :timeoutable, :trackable and :omniauthable
   devise :database_authenticatable, :registerable,
-         :recoverable, :rememberable, :validatable, :lockable
+         :recoverable, :rememberable, :validatable, :lockable, :confirmable
   validates :first_name, :last_name, presence: true, if: Proc.new { |user| user.pods_access? }
   validates_acceptance_of :terms, if: Proc.new { |user| user.pods_access? }
 
@@ -19,6 +17,21 @@ class User < ApplicationRecord
   has_many :mobile_user_devices
 
   after_save :check_pending_downloads
+  before_update :generate_confirmation_token, if: -> { will_save_change_to_confirmed_at?(to: nil) }
+  after_commit :send_confirmation_instructions, on: :update, if: -> { saved_change_to_confirmed_at?(to: nil) }
+
+  # A mobile app user with this email becomes the web user.
+  def self.sign_up!(attributes, email_confirmed: false)
+    user = find_or_initialize_by(pods_access: false, email: attributes[:email])
+    user.assign_attributes(attributes.merge(pods_access: true))
+    if email_confirmed
+      user.skip_confirmation!
+    else
+      user.confirmed_at = nil
+    end
+    user.save!
+    user
+  end
 
   def password_required?
     self.pods_access? ? super : false

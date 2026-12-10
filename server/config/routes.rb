@@ -1,7 +1,7 @@
 require 'sidekiq/web'
 
 Rails.application.routes.draw do
-  devise_for :users, controllers: { registrations: 'users/registrations' }
+  devise_for :users, controllers: { registrations: 'users/registrations' }, failure_app: 'Users::FailureApp'
 
   devise_scope :user do
     post 'users/register' => 'users/registrations#create'

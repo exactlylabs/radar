@@ -1,0 +1,132 @@
+require "test_helper"
+
+class EmailConfirmationTest < ActionDispatch::IntegrationTest
+  PASSWORD = "password1234"
+
+  def sign_up_params(email)
+    { user: { first_name: "New", last_name: "User", email: email, password: PASSWORD, terms: "on" } }
+  end
+
+  def confirmation_token_in(mail)
+    mail.body.decoded[/confirmation_token=([\w-]+)/, 1]
+  end
+
+  def log_in(email, password: PASSWORD)
+    post user_session_path, params: { user: { email: email, password: password } }
+  end
+
+  test "sign up sends a confirmation link and does not log the user in" do
+    assert_emails 1 do
+      post "/users/register", params: sign_up_params("new@example.com")
+    end
+
+    assert_redirected_to new_user_confirmation_path
+    follow_redirect!
+    assert_select "h1", "Confirm your email"
+    assert_not User.find_by!(email: "new@example.com").confirmed?
+    assert_equal ["new@example.com"], ActionMailer::Base.deliveries.last.to
+    get dashboard_path
+    assert_redirected_to new_user_session_path
+  end
+
+  test "a new user who logs in before clicking the confirmation link goes to the confirmation page" do
+    post "/users/register", params: sign_up_params("new@example.com")
+
+    log_in("new@example.com")
+
+    assert_redirected_to new_user_confirmation_path
+    follow_redirect!
+    assert_select ".custom-alert", text: /#{Regexp.escape(I18n.t("devise.failure.unconfirmed"))}/
+  end
+
+  test "a wrong password for a new user who did not confirm stays on the login page" do
+    post "/users/register", params: sign_up_params("new@example.com")
+
+    log_in("new@example.com", password: "wrong-password")
+
+    assert_response :ok
+    assert_select "h1", "Log in"
+  end
+
+  test "a new user can log in after clicking the confirmation link" do
+    post "/users/register", params: sign_up_params("new@example.com")
+
+    get user_confirmation_path(confirmation_token: confirmation_token_in(ActionMailer::Base.deliveries.last))
+    assert_redirected_to new_user_session_path
+    log_in("new@example.com")
+
+    assert_redirected_to dashboard_path
+  end
+
+  test "web sign up with a mobile user's email needs the confirmation link" do
+    mobile_user("app@example.com")
+
+    assert_emails 1 do
+      post "/users/register", params: sign_up_params("app@example.com")
+    end
+
+    assert_redirected_to new_user_confirmation_path
+    user = User.find_by!(email: "app@example.com")
+    assert user.pods_access?
+    assert_not user.confirmed?
+    log_in("app@example.com")
+    assert_redirected_to new_user_confirmation_path
+    get user_confirmation_path(confirmation_token: confirmation_token_in(ActionMailer::Base.deliveries.last))
+    log_in("app@example.com")
+    assert_redirected_to dashboard_path
+  end
+
+  test "invite sign up with the invited email logs the user in without a confirmation link" do
+    token = invite_token("Invited@Example.com")
+
+    assert_no_emails do
+      post "/users/register_from_invite", params: sign_up_params("invited@example.com").merge(token: token)
+    end
+
+    assert_redirected_to dashboard_path(invite: true)
+    assert User.find_by!(email: "invited@example.com").confirmed?
+  end
+
+  test "invite sign up with another email sends a confirmation link and joins the account" do
+    token = invite_token("invited@example.com")
+
+    assert_emails 1 do
+      post "/users/register_from_invite", params: sign_up_params("other@example.com").merge(token: token)
+    end
+
+    assert_redirected_to new_user_confirmation_path
+    user = User.find_by!(email: "other@example.com")
+    assert_not user.confirmed?
+    assert UsersAccount.exists?(user: user, account: accounts(:root))
+    get dashboard_path
+    assert_redirected_to new_user_session_path
+  end
+
+  test "invite log in with an account that was never confirmed goes to the confirmation page" do
+    post "/users/register", params: sign_up_params("new@example.com")
+    token = invite_token("invited@example.com")
+
+    post "/users/sign_in_from_invite", params: { user: { email: "new@example.com", password: PASSWORD }, token: token }, headers: { "Accept" => "*/*" }
+
+    assert_redirected_to new_user_confirmation_path
+    assert_not UsersAccount.exists?(user: User.find_by!(email: "new@example.com"))
+  end
+
+  test "changing the email keeps the old one until the new one is confirmed" do
+    user = users(:user1)
+    sign_in user
+
+    assert_emails 1 do
+      put update_user_email_path, params: { user: { email: "changed@example.com" } }
+    end
+
+    user.reload
+    assert_equal "user1@e.com", user.email
+    assert_equal "changed@example.com", user.unconfirmed_email
+    mail = ActionMailer::Base.deliveries.last
+    assert_equal ["changed@example.com"], mail.to
+    assert_includes mail.body.decoded, "changed@example.com"
+    get edit_user_registration_path
+    assert_includes response.body, "changed@example.com"
+  end
+end
