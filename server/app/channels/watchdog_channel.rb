@@ -188,11 +188,11 @@
   end
 
   def tailscale_connected(data)
-    TailscaleAuthKey.find_by_key_id(data["payload"]["key_id"]).consumed!
+    self.client.tailscale_auth_keys.find_by!(key_id: data["payload"]["key_id"]).consumed!
   end
 
   def tailscale_disconnected(data)
-    TailscaleAuthKey.find_by_key_id(data["payload"]["key_id"]).revoke!
+    self.client.tailscale_auth_keys.find_by!(key_id: data["payload"]["key_id"]).revoke!
   end
 
   def access_points_found(data)
