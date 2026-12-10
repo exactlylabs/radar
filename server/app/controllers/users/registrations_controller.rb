@@ -183,7 +183,7 @@ class Users::RegistrationsController < Devise::RegistrationsController
     @resource = resource
     prev_unconfirmed_email = resource.unconfirmed_email if resource.respond_to?(:unconfirmed_email)
 
-    resource_updated = update_resource(resource, account_update_params)
+    resource_updated = update_resource(resource, params.require(:user).permit(:password, :password_confirmation, :current_password))
     yield resource if block_given?
     if resource_updated
       set_flash_message_for_update(resource, prev_unconfirmed_email)
@@ -210,15 +210,13 @@ class Users::RegistrationsController < Devise::RegistrationsController
     @resource = resource
     prev_unconfirmed_email = resource.unconfirmed_email if resource.respond_to?(:unconfirmed_email)
 
-    resource_updated = resource.update(account_update_params)
+    resource_updated = update_resource(resource, params.require(:user).permit(:email, :current_password))
     yield resource if block_given?
     if resource_updated
       set_flash_message_for_update(resource, prev_unconfirmed_email)
-      bypass_sign_in resource, scope: resource_name if sign_in_after_change_password?
-
       respond_with resource, location: edit_user_registration_path
     else
-      @notice = "Oops! The email is invalid."
+      @notice = resource.errors.include?(:current_password) ? "Oops! The current password is invalid." : "Oops! The email is invalid."
       respond_to do |format|
         format.turbo_stream
       end
