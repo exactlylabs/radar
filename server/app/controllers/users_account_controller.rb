@@ -7,7 +7,8 @@ class UsersAccountController < ApplicationController
     # each of those lists individually sorted by first_name
     account_id = params[:account_id] || current_account.id
     status = params[:status]
-    order = params[:order].present? ? "#{params[:order].upcase}" : nil
+    order = params[:order].to_s.upcase.presence
+    return head :bad_request if order && !%w[ASC DESC].include?(order)
 
     if account_id && account_id.to_i != -1 # -1 is the value for all accounts
       users_accounts = policy_scope(UsersAccount).includes(:user).where(account_id: account_id) unless status == 'pending'
