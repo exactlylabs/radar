@@ -171,7 +171,146 @@ class UsersAccountControllerTest < ActionDispatch::IntegrationTest
     assert_not Invite.exists?(@shared_invite.id)
   end
 
+  test "a guest sees a shared account's members page without manage controls" do
+    cookies[:radar_current_account_id] = @shared_account.id.to_s
+
+    get users_account_index_path
+
+    assert_response :ok
+    assert_page_read_only
+    assert_select "a", text: "Account Sharing", count: 0
+    assert_row_read_only @shared_member_row
+    assert_row_read_only @shared_invite
+  end
+
+  test "a guest sees the details of a shared account's member and invite without remove or resend" do
+    cookies[:radar_current_account_id] = @shared_account.id.to_s
+
+    get users_account_path(@shared_member_row, type: "UsersAccount")
+
+    assert_response :ok
+    assert_select "a", text: "Remove User", count: 0
+
+    get users_account_path(@shared_invite, type: "Invite")
+
+    assert_response :ok
+    assert_select "a", text: "Remove User", count: 0
+    assert_select "a", text: "Resend invite", count: 0
+  end
+
+  test "a member sees all manage controls on their account's members page" do
+    cookies[:radar_current_account_id] = @account.id.to_s
+
+    get users_account_index_path
+
+    assert_response :ok
+    assert_page_manageable
+    assert_select "a[href=?]", users_account_shared_path, text: "Account Sharing"
+    assert_row_manageable @zed_row
+    assert_row_manageable @invite
+  end
+
+  test "a member sees remove and resend on the details of their account's member and invite" do
+    cookies[:radar_current_account_id] = @account.id.to_s
+
+    get users_account_path(@zed_row, type: "UsersAccount")
+
+    assert_select "a[data-method=delete][href=?]", users_account_path(@zed_row, type: "UsersAccount"), text: "Remove User"
+
+    get users_account_path(@invite, type: "Invite")
+
+    assert_select "a[data-method=delete][href=?]", users_account_path(@invite, type: "Invite"), text: "Remove User"
+    assert_select "a[href=?]", resend_invites_path(id: @invite.id), text: "Resend invite"
+  end
+
+  test "a super user sees all manage controls on the members page of an account they are not a member of" do
+    sign_in users(:superuser1)
+    cookies[:radar_current_account_id] = @shared_account.id.to_s
+
+    get users_account_index_path
+
+    assert_response :ok
+    assert_page_manageable
+    assert_select "a[href=?]", users_account_shared_path, text: "Account Sharing"
+    assert_row_manageable @shared_member_row
+    assert_row_manageable @shared_invite
+  end
+
+  test "a super user sees remove on the details of a member of an account they are not a member of" do
+    sign_in users(:superuser1)
+    cookies[:radar_current_account_id] = @shared_account.id.to_s
+
+    get users_account_path(@shared_member_row, type: "UsersAccount")
+
+    assert_select "a[data-method=delete][href=?]", users_account_path(@shared_member_row, type: "UsersAccount"), text: "Remove User"
+  end
+
+  test "from all accounts a user sees remove only on rows of accounts they are a member of" do
+    cookies[:radar_current_account_id] = "-1"
+
+    get users_account_index_path
+
+    assert_response :ok
+    assert_page_manageable
+    assert_row_manageable @zed_row
+    assert_row_manageable @invite
+    assert_row_read_only @shared_member_row
+    assert_row_read_only @shared_invite
+  end
+
+  test "from all accounts a super user sees remove on every row" do
+    sign_in users(:superuser1)
+    cookies[:radar_current_account_id] = "-1"
+
+    get users_account_index_path, params: { page_size: 100 }
+
+    assert_response :ok
+    assert_page_manageable
+    assert_row_manageable @zed_row
+    assert_row_manageable @shared_member_row
+    assert_row_manageable @shared_invite
+  end
+
+  test "from all accounts a user who is a member of no account sees no add user or remove" do
+    sign_in users(:superuser1)
+    cookies[:radar_super_user_disabled] = "true"
+    cookies[:radar_current_account_id] = "-1"
+
+    get users_account_index_path
+
+    assert_response :ok
+    assert_page_read_only
+  end
+
   private
+
+  def assert_page_manageable
+    assert_select "a[href=?]", invite_modal_invites_path, text: "Add User"
+    assert_select "a[data-url=?]", bulk_delete_users_account_index_path, text: "Remove"
+    assert_select "#check-box-select-all"
+  end
+
+  def assert_page_read_only
+    assert_select "a", text: "Add User", count: 0
+    assert_select "a[data-url=?]", bulk_delete_users_account_index_path, count: 0
+    assert_select "#check-box-select-all", count: 0
+  end
+
+  def assert_row_manageable(row)
+    assert_select "##{ActionView::RecordIdentifier.dom_id(row)}" do
+      assert_select "input[type=checkbox]"
+      assert_select "a[data-method=delete][href=?]", users_account_path(row, type: row.class.name), text: "Remove"
+      assert_select "a[href=?]", resend_invites_path(id: row.id), text: "Resend invite" if row.is_a?(Invite)
+    end
+  end
+
+  def assert_row_read_only(row)
+    assert_select "##{ActionView::RecordIdentifier.dom_id(row)}" do
+      assert_select "input[type=checkbox]", count: 0
+      assert_select "a", text: "Remove", count: 0
+      assert_select "a", text: "Resend invite", count: 0
+    end
+  end
 
   def add_member(first_name, email, account = @account)
     member = User.create!(first_name: first_name, last_name: "Member", email: email, password: "password1234", confirmed_at: Time.current)
