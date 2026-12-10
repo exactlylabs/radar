@@ -128,8 +128,7 @@ class Users::RegistrationsController < Devise::RegistrationsController
         format.html { redirect_to edit_user_registration_path, notice: "Profile successfully updated." }
         format.json { render :edit, status: :ok }
       else
-        notice = "There was an error updating your profile. Please, try again."
-        format.html { redirect_back fallback_location: edit_user_registration_path, status: :unprocessable_entity, notice: notice }
+        format.html { redirect_back fallback_location: edit_user_registration_path, alert: current_user.errors.full_messages.to_sentence }
         format.json { render json: current_user.errors, status: :unprocessable_entity }
       end
     end
@@ -167,7 +166,7 @@ class Users::RegistrationsController < Devise::RegistrationsController
         format.html { redirect_back fallback_location: root_path, notice: "User avatar was successfully updated." }
         format.json { render :edit, status: :ok }
       else
-        format.html { render :edit, status: :unprocessable_entity }
+        format.html { redirect_back fallback_location: edit_user_registration_path, alert: current_user.errors.full_messages.to_sentence }
         format.json { render json: current_user.errors, status: :unprocessable_entity }
       end
     end
