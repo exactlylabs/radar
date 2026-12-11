@@ -63,7 +63,7 @@ class RefreshAggregatedMeasurementsJob < ProjectionJob
 
       conn.execute("DELETE FROM #{table} WHERE #{stored_filter}")
       conn.execute(<<~SQL)
-        INSERT INTO #{table} (time, #{keys.join(", ")}, download_median, download_min, download_max, upload_median, upload_min, upload_max, latency_median, latency_min, latency_max, download_total_bytes, upload_total_bytes)
+        INSERT INTO #{table} (time, #{keys.join(", ")}, download_median, download_min, download_max, upload_median, upload_min, upload_max, latency_median, latency_min, latency_max, download_total_bytes, upload_total_bytes, download_sum, upload_sum, measurements_count)
         SELECT
           date_trunc('#{config[:unit]}', measurements.processed_at),
           #{key_selects.join(", ")},
@@ -77,7 +77,10 @@ class RefreshAggregatedMeasurementsJob < ProjectionJob
           MIN(latency),
           MAX(latency),
           SUM(download_total_bytes),
-          SUM(upload_total_bytes)
+          SUM(upload_total_bytes),
+          SUM(download),
+          SUM(upload),
+          COUNT(*)
         FROM measurements
         LEFT JOIN autonomous_systems ON autonomous_systems.id = measurements.autonomous_system_id
         WHERE download >= 0 AND upload >= 0 AND #{measurements_filter}
