@@ -29,6 +29,8 @@ module Radar
 
     config.assets.paths << Rails.root.join("vendor", "assets", "javascripts", "fonts")
 
+    config.active_storage.analyzers = []
+
     if ENV["CPU_PROFILER"].present?
       # call ./scripts/flamegraph.sh to generate flamegraphs from the dumps
       config.middleware.use StackProf::Middleware, enabled: true, interval: 1000, save_every: 1, mode: :cpu, raw: true

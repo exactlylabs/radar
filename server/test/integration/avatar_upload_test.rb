@@ -67,6 +67,40 @@ class AvatarUploadTest < ActionDispatch::IntegrationTest
     assert_match(/must be a PNG, JPEG, GIF or WebP image/, flash[:alert])
   end
 
+  test "an avatar upload runs no ImageMagick command" do
+    commands = StringIO.new
+    default_logger = MiniMagick.logger
+    MiniMagick.logger = Logger.new(commands, level: :debug)
+
+    perform_enqueued_jobs { change_avatar_to(png) }
+
+    assert_empty commands.string
+  ensure
+    MiniMagick.logger = default_logger
+  end
+
+  test "an avatar upload stores no image dimensions" do
+    avatar = perform_enqueued_jobs { change_avatar_to(png) }
+
+    assert_nil avatar.metadata[:width]
+    assert_nil avatar.metadata[:height]
+  end
+
+  test "the account page shows the uploaded avatar's resized images" do
+    change_avatar_to(png)
+
+    get edit_user_registration_path
+    sources = css_select("img.avatars--avatar-image").map { |img| img["src"] }.uniq
+
+    assert_not_empty sources
+    sources.each do |source|
+      get source
+      follow_redirect!
+      assert_response :ok
+      assert response.body.start_with?("\x89PNG".b), "#{source} is not a PNG"
+    end
+  end
+
   test "the avatar change with no file removes the avatar" do
     change_avatar_to(png)
 
