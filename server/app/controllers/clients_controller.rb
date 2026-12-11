@@ -471,8 +471,8 @@ class ClientsController < ApplicationController
   end
 
   def bulk_update_release_group
-    update_group_id = params[:update_group_id].to_i
-    if @clients.update_all(update_group_id: update_group_id)
+    update_group = policy_scope(UpdateGroup).find(params[:update_group_id])
+    if @clients.update_all(update_group_id: update_group.id)
       @notice = "Clients' release group was successfully updated."
     else
       @notice = there_has_been_an_error('updating your clients\' release group')
