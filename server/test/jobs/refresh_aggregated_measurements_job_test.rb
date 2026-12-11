@@ -24,8 +24,12 @@ class RefreshAggregatedMeasurementsJobTest < ActiveJob::TestCase
     rows(ActiveRecord::Base.connection.select_all(sql))
   end
 
-  def table_rows(table)
-    rows(ActiveRecord::Base.connection.select_all("SELECT * FROM #{table}"))
+  def table_rows(table, columns = ["*"])
+    rows(ActiveRecord::Base.connection.select_all("SELECT #{columns.join(", ")} FROM #{table}"))
+  end
+
+  def sums_and_counts(table)
+    ActiveRecord::Base.connection.select_rows("SELECT time::text, download_sum, upload_sum, measurements_count FROM #{table} ORDER BY time")
   end
 
   def rows(result)
@@ -36,7 +40,7 @@ class RefreshAggregatedMeasurementsJobTest < ActiveJob::TestCase
     TABLES.each do |table|
       expected = view_rows(table)
       assert_not_empty expected, table
-      assert_equal expected, table_rows(table), table
+      assert_equal expected, table_rows(table, expected.first.keys), table
     end
   end
 
@@ -49,6 +53,26 @@ class RefreshAggregatedMeasurementsJobTest < ActiveJob::TestCase
     RefreshAggregatedMeasurementsJob.perform_now
 
     assert_matches_views
+  end
+
+  test "stores the download and upload sums and the test count of each bucket" do
+    add_measurement(@now - 3.days, download: 10)
+    add_measurement(@now - 3.days + 5.minutes, download: 30)
+    add_measurement(@now - 2.hours, download: 20)
+    add_measurement(@now - 1.hour, download: 50)
+    add_measurement(@now, download: -1)
+
+    RefreshAggregatedMeasurementsJob.perform_now
+
+    hours = [["2026-10-08 18:00:00", 40.0, 20.0, 2], ["2026-10-11 16:00:00", 20.0, 10.0, 1], ["2026-10-11 17:00:00", 50.0, 25.0, 1]]
+    days = [["2026-10-08 00:00:00", 40.0, 20.0, 2], ["2026-10-11 00:00:00", 70.0, 35.0, 2]]
+    expected = {
+      "aggregated_measurements_by_hours" => hours,
+      "aggregated_measurements_by_days" => days,
+      "aggregated_pod_measurements_by_hours" => hours,
+      "aggregated_pod_measurements_by_days" => days,
+    }
+    assert_equal expected, TABLES.index_with { |table| sums_and_counts(table) }
   end
 
   test "picks up new measurements in the latest buckets" do
