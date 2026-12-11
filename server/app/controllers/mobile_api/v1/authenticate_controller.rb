@@ -1,14 +1,21 @@
 module MobileApi::V1
   class AuthenticateController < ApiController
-    skip_before_action :authenticate!, only: [:new_code, :get_token, :resend_code]
+    skip_before_action :authenticate!, only: [:new_code, :get_token]
+
+    REFUSED_CODES = {
+      invalid: { status: 401, error: "Validation code is invalid." },
+      expired: { status: 401, error: "Validation code has expired." },
+      too_many_attempts: { status: 429, error: "Too many attempts with this code. Request a new code." },
+    }
 
     def new_code
-      existing_code = EmailVerificationCode.pending_new_token_for_device(new_code_params[:email], new_code_params[:device_id])
-      if existing_code.present?
-        existing_code.expire!
+      code = EmailVerificationCode.issue(new_code_params)
+      if code.errors.of_kind?(:email, :too_many_codes)
+        return render json: {
+          error: "Too many codes were sent to this email. Try again later.",
+          error_code: "too_many_codes"
+        }, status: 429
       end
-
-      code = EmailVerificationCode.create(new_code_params)
       if code.errors.present?
         return render_error_for(code)
       end
@@ -18,19 +25,11 @@ module MobileApi::V1
     end
 
     def get_token
-      code = EmailVerificationCode.find_by(code: get_token_params[:code], device_id: get_token_params[:device_id])
-      if code.nil?
-        render json: {
-          "error" => "Validation code is invalid.", "error_code" => "invalid"
-        }, status: 401
-
-        return
-      end
-      if code.expired?
-        render json: {
-          "error" => "Validation code has expired.", "error_code" => "expired"
-        }, status: 401
-        return
+      code = EmailVerificationCode.latest_for_device(get_token_params[:device_id])
+      outcome = code.nil? ? :invalid : code.spend_try(get_token_params[:code])
+      if outcome != :accepted
+        refusal = REFUSED_CODES.fetch(outcome)
+        return render json: { error: refusal[:error], error_code: outcome.to_s }, status: refusal[:status]
       end
 
       User.transaction do

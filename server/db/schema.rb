@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema.define(version: 2026_12_10_011752) do
+ActiveRecord::Schema.define(version: 2026_12_11_153926) do
 
   # These are extensions that must be enabled in order to support this database
   enable_extension "btree_gist"
@@ -421,15 +421,15 @@ ActiveRecord::Schema.define(version: 2026_12_10_011752) do
   end
 
   create_table "email_verification_codes", force: :cascade do |t|
-    t.bigint "mobile_user_device_id"
-    t.string "reason"
     t.string "email"
     t.string "code"
-    t.uuid "device_id"
+    t.uuid "device_id", null: false
     t.datetime "valid_until"
     t.datetime "created_at", precision: 6, null: false
     t.datetime "updated_at", precision: 6, null: false
-    t.index ["mobile_user_device_id"], name: "index_email_verification_codes_on_mobile_user_device_id"
+    t.integer "attempts", default: 0, null: false
+    t.index ["device_id"], name: "index_email_verification_codes_on_device_id"
+    t.index ["email", "created_at"], name: "index_email_verification_codes_on_email_and_created_at"
   end
 
   create_table "events", force: :cascade do |t|
@@ -1135,7 +1135,6 @@ ActiveRecord::Schema.define(version: 2026_12_10_011752) do
   add_foreign_key "clients", "watchdog_versions"
   add_foreign_key "clients", "watchdog_versions", column: "target_watchdog_version_id"
   add_foreign_key "distributions", "client_versions"
-  add_foreign_key "email_verification_codes", "mobile_user_devices"
   add_foreign_key "invites", "accounts"
   add_foreign_key "invites", "users"
   add_foreign_key "isp_outages", "autonomous_systems"
