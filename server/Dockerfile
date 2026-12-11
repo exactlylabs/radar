@@ -67,6 +67,7 @@ FROM base
 COPY --from=build /usr/local/bundle /usr/local/bundle
 COPY --from=build /var/cache/bootsnap /var/cache/bootsnap
 COPY --from=build /rails /rails
+COPY config/imagemagick/policy.xml /etc/ImageMagick-7/policy.xml
 
 USER rails:rails
 
