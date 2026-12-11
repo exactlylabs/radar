@@ -11,3 +11,7 @@ module ActionCable
     @mobile_server ||= ActionCable::Server::Base.new(config: config)
   end
 end
+
+Warden::Manager.before_logout do |user|
+  ActionCable.server.disconnect(current_user: user, client: nil) if user
+end
