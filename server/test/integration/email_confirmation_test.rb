@@ -36,6 +36,10 @@ class EmailConfirmationTest < ActionDispatch::IntegrationTest
     assert_includes mail.body.decoded, new_user_password_url
   end
 
+  def assert_redirected_to_set_password
+    assert_match %r{\A#{Regexp.escape(edit_user_password_url)}\?reset_password_token=[\w-]+\z}, response.location
+  end
+
   test "sign up sends a confirmation link and does not log the user in" do
     assert_emails 1 do
       post "/users/register", params: sign_up_params("new@example.com")
@@ -123,6 +127,32 @@ class EmailConfirmationTest < ActionDispatch::IntegrationTest
     log_in("new@example.com")
 
     assert_redirected_to dashboard_path
+  end
+
+  test "a new link after sign up keeps the password the sign up chose" do
+    sign_up("new@example.com")
+    follow_redirect!
+    post user_confirmation_path
+
+    get user_confirmation_path(confirmation_token: confirmation_token_in(ActionMailer::Base.deliveries.last))
+
+    assert_redirected_to new_user_session_path
+    log_in("new@example.com")
+    assert_redirected_to dashboard_path
+  end
+
+  test "a second sign up with the email of a web user who never confirmed keeps neither password and the link sets one" do
+    sign_up("first@example.com")
+    reset!
+    sign_up("first@example.com", user: { password: "second-password" })
+
+    get user_confirmation_path(confirmation_token: confirmation_token_in(ActionMailer::Base.deliveries.last))
+
+    assert_redirected_to_set_password
+    log_in("first@example.com")
+    assert_response :ok
+    log_in("first@example.com", password: "second-password")
+    assert_response :ok
   end
 
   test "the sign up form has no route that checks an email" do
@@ -236,7 +266,7 @@ class EmailConfirmationTest < ActionDispatch::IntegrationTest
 
     assert_redirected_to new_user_confirmation_path
     get user_confirmation_path(confirmation_token: confirmation_token_in(ActionMailer::Base.deliveries.last))
-    assert_match %r{\A#{Regexp.escape(edit_user_password_url)}\?reset_password_token=[\w-]+\z}, response.location
+    assert_redirected_to_set_password
     reset_password_token = Rack::Utils.parse_query(URI(response.location).query)["reset_password_token"]
     follow_redirect!
     assert_select "h1", "Change your password"
