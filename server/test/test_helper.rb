@@ -2,6 +2,7 @@ ENV['RAILS_ENV'] ||= 'test'
 require_relative "../config/environment"
 require "rails/test_help"
 require 'minitest/autorun'
+require "websocket/driver"
 
 class ActiveSupport::TestCase
   # Run tests in parallel with specified workers
@@ -95,5 +96,19 @@ class ActiveSupport::TestCase
     streams = []
     ActiveSupport::Notifications.subscribed(->(*, payload) { streams << payload[:broadcasting] }, "broadcast.action_cable", &block)
     streams
+  end
+
+  WEBSOCKET_UPGRADE = { "Connection" => "Upgrade", "Upgrade" => "websocket", "Sec-WebSocket-Key" => "dGhlIHNhbXBsZSBub25jZQ==", "Sec-WebSocket-Version" => "13" }
+
+  def socket_request(path, headers)
+    env = Rack::MockRequest.env_for(path, "HTTP_HOST" => "example.org")
+    ActionDispatch::Http::Headers.from_hash(env).merge!(headers)
+    env
+  end
+
+  def upgrade_status(server, path, headers)
+    env = socket_request(path, WEBSOCKET_UPGRADE.merge(headers))
+    assert ::WebSocket::Driver.websocket?(env)
+    server.call(env).first
   end
 end
