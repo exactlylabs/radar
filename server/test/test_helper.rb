@@ -90,4 +90,10 @@ class ActiveSupport::TestCase
   def without_csrf_tokens(page)
     page.gsub(/(name="authenticity_token" value=|name="csrf-token" content=)"[^"]+"/, '\1""')
   end
+
+  def broadcast_streams(&block)
+    streams = []
+    ActiveSupport::Notifications.subscribed(->(*, payload) { streams << payload[:broadcasting] }, "broadcast.action_cable", &block)
+    streams
+  end
 end
