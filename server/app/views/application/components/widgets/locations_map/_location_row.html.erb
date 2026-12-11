@@ -9,8 +9,8 @@
   data-location-online="<%= location.online? %>"
   data-location-latitude="<%= location.latitude %>"
   data-location-longitude="<%= location.longitude %>"
-  data-location-download-diff="<%= location.diff_to_human(location.previous_period_download_average, location.current_period_download_average) %>"
-  data-location-upload-diff="<%= location.diff_to_human(location.previous_period_upload_average, location.current_period_upload_average) %>"
+  data-location-download-diff="<%= location.diff_to_human(location.current_period_download_average, location.previous_period_download_average) %>"
+  data-location-upload-diff="<%= location.diff_to_human(location.current_period_upload_average, location.previous_period_upload_average) %>"
   data-location-expected-download="<%= location.expected_mbps_down %>"
   data-location-expected-upload="<%= location.expected_mbps_up %>"
 >

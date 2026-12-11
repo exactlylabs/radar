@@ -75,8 +75,8 @@ class Location < ApplicationRecord
         LEFT JOIN (
           SELECT
             location_id,
-            AVG(download_median) as previous_period_download_average,
-            AVG(upload_median) as previous_period_upload_average
+            SUM(download_sum) / SUM(measurements_count) as previous_period_download_average,
+            SUM(upload_sum) / SUM(measurements_count) as previous_period_upload_average
           FROM aggregated_measurements_by_hours
           WHERE
             "time" BETWEEN ? AND ?
@@ -90,8 +90,8 @@ class Location < ApplicationRecord
         LEFT JOIN (
           SELECT
             location_id,
-            AVG(download_median) as current_period_download_average,
-            AVG(upload_median) as current_period_upload_average
+            SUM(download_sum) / SUM(measurements_count) as current_period_download_average,
+            SUM(upload_sum) / SUM(measurements_count) as current_period_upload_average
           FROM aggregated_measurements_by_hours
           WHERE
             "time" BETWEEN ? AND ?
