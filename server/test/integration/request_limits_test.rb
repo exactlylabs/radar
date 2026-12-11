@@ -173,6 +173,36 @@ class RequestLimitsTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a refused sign-in from the sign-in page shows the Radar page that says how long to wait" do
+    address = random_address
+    fill_counter("secret-checks/address", address)
+
+    sign_in_try(from(address).merge("Accept" => "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"))
+
+    assert_response :too_many_requests
+    assert_equal "300", response.headers["Retry-After"]
+    assert_equal "text/html", response.media_type
+    assert_select "img.public--logo"
+    assert_select "p.public--card-content-title", "Too many requests."
+    assert_select "p.public--card-content-description", "Please wait 5 minutes and try again."
+  end
+
+  test "a refused email change from its form's frame gets the wait message in that frame" do
+    address = random_address
+    fill_counter("email-changes/address", address)
+    sign_in users(:user1)
+
+    assert_no_emails do
+      put "/users/edit_email", params: { user: { email: "new@example.com", current_password: "user1test1234" } },
+                               headers: from(address).merge("Accept" => "text/vnd.turbo-stream.html, text/html, application/xhtml+xml", "Turbo-Frame" => "change_email")
+    end
+
+    assert_response :too_many_requests
+    assert_equal "3600", response.headers["Retry-After"]
+    assert_equal "text/html", response.media_type
+    assert_select "turbo-frame#change_email", "Too many requests. Please wait 60 minutes and try again."
+  end
+
   test "a refused sign-up from the sign-up form gets how long to wait as its JSON error" do
     address = random_address
     fill_counter("sign-ups/address", address)

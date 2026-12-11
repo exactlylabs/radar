@@ -5,16 +5,24 @@ Rack::Attack.cache.store = RequestLimitCounters.new(
   connections: Integer(ENV.fetch("RAILS_MAX_THREADS", 5))
 )
 
+refused_page = File.read(Rails.public_path.join("429.html"))
+
 Rack::Attack.throttled_responder = lambda do |req|
   match = req.env["rack.attack.match_data"]
   retry_after = match[:period] - (match[:epoch_time] % match[:period])
   minutes = (retry_after / 60.0).ceil
-  message = "Too many requests. Please wait #{minutes} #{"minute".pluralize(minutes)} and try again."
+  wait = "#{minutes} #{"minute".pluralize(minutes)}"
+  message = "Too many requests. Please wait #{wait} and try again."
 
   refusal = [429, { "Content-Type" => "application/json", "Retry-After" => retry_after.to_s }, [{ error: message }.to_json]]
 
   if req.path.start_with?("/client_api/")
     ClientApi::V1::ApiController.action(:too_many_requests).call(req.env.merge("request_limits.refusal" => refusal))
+  elsif (frame = req.get_header("HTTP_TURBO_FRAME"))
+    frame_with_message = %(<turbo-frame id="#{ERB::Util.html_escape(frame)}" autoscroll><div class="devise--alert mb-8" data-alert-type="alert">#{message}</div></turbo-frame>)
+    [429, { "Content-Type" => "text/html; charset=utf-8", "Retry-After" => retry_after.to_s }, [frame_with_message]]
+  elsif req.get_header("HTTP_ACCEPT").to_s.include?("text/html")
+    [429, { "Content-Type" => "text/html; charset=utf-8", "Retry-After" => retry_after.to_s }, [refused_page.sub("{{wait}}", wait)]]
   else
     refusal
   end
