@@ -13,7 +13,7 @@ class MobileAuthenticationApiTest < ActionDispatch::IntegrationTest
     post "/mobile_api/v1/authenticate/new_code", params: {email: "test@email.com", device_id: device_id}  
     
     assert_response :accepted
-    code = EmailVerificationCode.pending_new_token_for_device("test@email.com", device_id)
+    code = EmailVerificationCode.latest_for_device(device_id)
     assert code.present?
     assert_not_nil code.code
     assert !code.expired?
@@ -26,15 +26,15 @@ class MobileAuthenticationApiTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "when new code requested, expect existing expired" do
+  test "when new code requested, expect the previous code refused" do
     device_id = SecureRandom.uuid
     previous_code = verification_code("test@email.com", device_id: device_id)
-    post "/mobile_api/v1/authenticate/new_code", params: {email: "test@email.com", device_id: device_id}  
+    post "/mobile_api/v1/authenticate/new_code", params: {email: "test@email.com", device_id: device_id}
 
-    new_code = EmailVerificationCode.pending_new_token_for_device("test@email.com", device_id)
-    previous_code.reload
-    assert previous_code.expired?
-    assert_not_equal new_code, previous_code
+    post "/mobile_api/v1/authenticate/get_token", params: { device_id: device_id, code: previous_code.code }
+
+    assert_response :unauthorized
+    assert_equal({ "error" => "Validation code is invalid.", "error_code" => "invalid" }, @response.parsed_body)
   end
 
 
@@ -96,6 +96,13 @@ class MobileAuthenticationApiTest < ActionDispatch::IntegrationTest
     end
 
     assert User.find_by_email("test@email.com").confirmed?
+  end
+
+  test "when new code requested, expect a six digit code" do
+    device_id = SecureRandom.uuid
+    post "/mobile_api/v1/authenticate/new_code", params: {email: "test@email.com", device_id: device_id}
+
+    assert_match(/\A\d{6}\z/, EmailVerificationCode.latest_for_device(device_id).code)
   end
 
   test "when a code is entered, expect it accepted for ten minutes only" do
@@ -201,6 +208,17 @@ class MobileAuthenticationApiTest < ActionDispatch::IntegrationTest
         "errors" => {"device_id" => ["can't be blank"]}, "error_code" => "validation_error"
       }, @response.parsed_body)
     end
+  end
+
+  test "when token requested with no device id, expect the code refused" do
+    code = verification_code("test@email.com", device_id: SecureRandom.uuid)
+
+    assert_no_difference -> { MobileUserDevice.count } do
+      post "/mobile_api/v1/authenticate/get_token", params: { code: code.code }
+    end
+
+    assert_response :unauthorized
+    assert_equal({ "error" => "Validation code is invalid.", "error_code" => "invalid" }, @response.parsed_body)
   end
 
   test "when new code requested with no email, expect a validation error and nothing sent" do
