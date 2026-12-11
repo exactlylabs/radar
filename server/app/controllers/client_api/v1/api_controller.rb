@@ -6,6 +6,11 @@ module ClientApi
       before_action :check_allowed_origin
       after_action :set_cors_headers
 
+      def too_many_requests
+        self.status, refusal_headers, self.response_body = request.env.fetch("request_limits.refusal")
+        response.headers.merge!(refusal_headers)
+      end
+
       def check_preflight
         head :no_content
       end

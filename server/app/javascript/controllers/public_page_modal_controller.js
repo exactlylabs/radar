@@ -48,7 +48,8 @@ export default class extends Controller {
     "otherCountyInput",
     "firstStepForm",
     "secondStepForm",
-    "errorMessage"
+    "errorMessage",
+    "refusalMessage"
   ];
   
   handleConsumerTypeSelect(e) {
@@ -135,19 +136,7 @@ export default class extends Controller {
     formData.append('submission[county]', document.getElementById('counties-select').value);
     formData.append('submission[other_state]', document.getElementById('other-state').value);
     formData.append('submission[other_county]', document.getElementById('other-county').value);
-    fetch(this.firstStepFormTarget.action, {
-      method: 'POST',
-      headers: { 'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]').content },
-      body: formData
-    })
-      .then(response => {
-        if(response.ok) return response.text()
-        else throw new Error(response.statusText);
-      })
-      .then(html => {
-        Turbo.renderStreamMessage(html);
-      })
-      .catch(error => handleError(error));
+    this.submitStep(this.firstStepFormTarget, formData);
   }
   
   firstStepRequiredFieldsAreFilled() {
@@ -212,19 +201,28 @@ export default class extends Controller {
     if(checkedConnectionPlacement) formData.append('submission[connection_placement]', checkedConnectionPlacement.value);
     const checkedServiceSatisfaction = document.querySelector('input[name="submission[service_satisfaction]"]:checked');
     if(checkedServiceSatisfaction) formData.append('submission[service_satisfaction]', checkedServiceSatisfaction.value);
-    fetch(this.secondStepFormTarget.action, {
+    this.submitStep(this.secondStepFormTarget, formData);
+  }
+
+  submitStep(form, formData) {
+    this.refusalMessageTarget.setAttribute('hidden', 'hidden');
+    fetch(form.action, {
       method: 'POST',
       headers: { 'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]').content },
       body: formData
     })
       .then(response => {
-        if(response.ok) return response.text()
-        else throw new Error(response.statusText);
-      })
-      .then(html => {
-        Turbo.renderStreamMessage(html);
+        if(response.status === 429) return response.json().then(data => this.showRefusal(data.error));
+        if(!response.ok) throw new Error(response.statusText);
+        return response.text().then(html => Turbo.renderStreamMessage(html));
       })
       .catch(error => handleError(error));
+  }
+
+  showRefusal(message) {
+    this.refusalMessageTarget.innerText = message;
+    this.refusalMessageTarget.removeAttribute('hidden');
+    emitCustomEvent('replaceContent');
   }
   
   isInputFilled(inputId) {

@@ -5,7 +5,20 @@ Rack::Attack.cache.store = RequestLimitCounters.new(
   connections: Integer(ENV.fetch("RAILS_MAX_THREADS", 5))
 )
 
-Rack::Attack.throttled_response_retry_after_header = true
+Rack::Attack.throttled_responder = lambda do |req|
+  match = req.env["rack.attack.match_data"]
+  retry_after = match[:period] - (match[:epoch_time] % match[:period])
+  minutes = (retry_after / 60.0).ceil
+  message = "Too many requests. Please wait #{minutes} #{"minute".pluralize(minutes)} and try again."
+
+  refusal = [429, { "Content-Type" => "application/json", "Retry-After" => retry_after.to_s }, [{ error: message }.to_json]]
+
+  if req.path.start_with?("/client_api/")
+    ClientApi::V1::ApiController.action(:too_many_requests).call(req.env.merge("request_limits.refusal" => refusal))
+  else
+    refusal
+  end
+end
 
 request_kind = lambda do |req|
   method = req.head? ? "GET" : req.request_method

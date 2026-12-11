@@ -176,6 +176,8 @@ export default class extends Controller {
         // Else error message through JSON body
         if (res.redirected) {
           window.location.href = res.url;
+        } else if (res.status === 429) {
+          return res.json().then((data) => this.showGenericError(data.error));
         } else {
           return res.json();
         }

@@ -173,6 +173,31 @@ class RequestLimitsTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a refused sign-up from the sign-up form gets how long to wait as its JSON error" do
+    address = random_address
+    fill_counter("sign-ups/address", address)
+
+    post "/users/register", params: { user: { email: "person@example.com" } }, headers: from(address).merge("Accept" => "*/*")
+
+    assert_response :too_many_requests
+    assert_equal({ "error" => "Too many requests. Please wait 60 minutes and try again." }, response.parsed_body)
+  end
+
+  test "a refused widget request carries the CORS headers the widget API gives its site" do
+    site = { "Origin" => "https://speedtest.example.com" }
+    get "/client_api/v1/max_cost", headers: from(random_address).merge(site)
+    assert_equal "https://speedtest.example.com", response.headers["Access-Control-Allow-Origin"]
+    cors = response.headers.to_h.select { |name, _| name.start_with?("Access-Control-") }
+    address = random_address
+    fill_counter("widget-api/address", address)
+
+    get "/client_api/v1/max_cost", headers: from(address).merge(site)
+
+    assert_response :too_many_requests
+    assert_equal cors, response.headers.to_h.select { |name, _| name.start_with?("Access-Control-") }
+    assert_equal({ "error" => "Too many requests. Please wait 5 minutes and try again." }, response.parsed_body)
+  end
+
   test "a secret check sent as a form's POST for PUT is counted with the others" do
     address = random_address
     fill_counter("secret-checks/address", address)
