@@ -26,3 +26,9 @@ _Avoid_: admin
 
 **Manage**:
 To rename or delete an **Account**, invite people to it, remove its **Members** or pending invites, or change its **Shares**. Only an account's **Members** and **Super users** manage it.
+
+## Speed tests
+
+**Period average**:
+The mean speed of every test that a network or a pod ran in a period, each test counted once. The dashboard map widget, the network page and the pod page show it.
+_Avoid_: median, average of hourly medians
