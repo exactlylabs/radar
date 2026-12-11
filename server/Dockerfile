@@ -30,22 +30,20 @@ RUN useradd rails --create-home --shell /bin/bash
 FROM base as build
 
 RUN apt-get update -qq && \
-  apt-get install --no-install-recommends -y build-essential git libpq-dev libvips pkg-config libgeos-dev
+  apt-get install --no-install-recommends -y build-essential git libpq-dev libvips pkg-config libgeos-dev xz-utils
 
-
-RUN curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.39.7/install.sh | bash
-
-ENV NODE_VERSION=16.15.0
-
-ENV NVM_DIR=/root/.nvm
-RUN . "$NVM_DIR/nvm.sh" && nvm install $NODE_VERSION
-RUN . "$NVM_DIR/nvm.sh" && nvm use v$NODE_VERSION
-RUN . "$NVM_DIR/nvm.sh" && nvm alias default v$NODE_VERSION
-ENV PATH="/root/.nvm/versions/node/v$NODE_VERSION/bin/:${PATH}"
-RUN node --version
-RUN npm --version
-
-RUN npm install --global yarn
+# Checksums from https://nodejs.org/dist/v16.20.2/SHASUMS256.txt
+RUN arch="$(dpkg --print-architecture)" && \
+  case "$arch" in \
+    amd64) node_arch=x64; node_sha256=874463523f26ed528634580247f403d200ba17a31adf2de98a7b124c6eb33d87 ;; \
+    arm64) node_arch=arm64; node_sha256=e88d86154d1ce53dc52fd74d79d4bfdf0b05f58c0bb2639adfa36e9378b770c4 ;; \
+    *) echo "No Node 16.20.2 checksum for architecture $arch" >&2; exit 1 ;; \
+  esac && \
+  curl -fsSLo /tmp/node.tar.xz "https://nodejs.org/dist/v16.20.2/node-v16.20.2-linux-${node_arch}.tar.xz" && \
+  echo "${node_sha256}  /tmp/node.tar.xz" | sha256sum --check && \
+  tar -xJf /tmp/node.tar.xz -C /usr/local --strip-components=1 --no-same-owner && \
+  rm /tmp/node.tar.xz && \
+  npm install --global yarn@1.22.22
 
 COPY Gemfile Gemfile.lock ./
 
