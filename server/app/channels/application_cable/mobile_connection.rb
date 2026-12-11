@@ -10,10 +10,9 @@ module ApplicationCable
       super server, env, coder: coder
     end
 
+    # The mobile app's WebSocket sends no Origin; a browser page always does.
     def allow_request_origin?
-      # Uses the same method as in the client_api/v1/api_controller.rb
-      true
-      # !Rails.env.production? || request.origin && !widget_client.client_urls.include?(request.origin)
+      request.origin.nil?
     end
 
      def report_error(error)
@@ -43,10 +42,6 @@ module ApplicationCable
       }
       scan.save!
       ProcessMobileScansJob.perform_later(scan)
-    end
-
-    def widget_client
-      @widget_client ||= WidgetClient.find_by_client_name('ExactlyLabs') # Default ExactlyLabs client
     end
   end
 end
