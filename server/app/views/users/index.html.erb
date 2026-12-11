@@ -1,4 +1,4 @@
-<% manages_members = current_account.is_all_accounts? ? managed_accounts.exists? : managed_accounts.exists?(current_account.id) %>
+<% manages_members = current_account.is_all_accounts? ? managed_accounts.exists? : manages_account?(current_account.id) %>
 <!--begin::Toolbar-->
 <div class="toolbar" id="kt_toolbar">
   <div class="d-flex flex-stack flex-wrap flex-sm-nowrap">
