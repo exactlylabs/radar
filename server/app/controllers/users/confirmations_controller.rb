@@ -2,6 +2,10 @@ class Users::ConfirmationsController < Devise::ConfirmationsController
   include EmailToConfirmSession
   helper_method :email_to_confirm
 
+  def show
+    super { |user| user.errors.delete(:email, :already_confirmed) if user.encrypted_password.blank? }
+  end
+
   def create
     if email_to_confirm.nil?
       redirect_to new_user_session_path, notice: "Log in to get a new link."
