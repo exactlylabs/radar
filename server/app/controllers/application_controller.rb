@@ -130,7 +130,7 @@ class ApplicationController < ActionController::Base
       if current_user.super_user
         can_access_account = true
       else
-        can_access_account =  is_account_accessible_through_share || current_user.accounts.where(id: account_id).count == 1
+        can_access_account =  is_account_accessible_through_share || current_user.member_accounts.where(id: account_id).exists?
       end
 
       if !can_access_account
