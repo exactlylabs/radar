@@ -74,21 +74,15 @@ class UsersAccountController < ApplicationController
     end
     user_deleted_itself = entity_type == 'UsersAccount' && @entity_to_remove.user_id == current_user.id
     is_current_account_all_accounts = current_account.is_all_accounts?
+    @entity_to_remove.destroy!
+    @notice = "Member removed successfully"
     respond_to do |format|
-      if @entity_to_remove.destroy
-        @notice = "Member removed successfully"
-        # If the user is removing itself from the users table
-        # then reassign the current_account to the first available if any
-        if user_deleted_itself && !is_current_account_all_accounts
-          get_first_user_account_and_set_cookie
-          format.html { redirect_to "/dashboard", notice: "Member removed successfully" }
-        else
-          format.turbo_stream
-          format.html { redirect_to users_account_index_path, notice: "Member removed successfully" }
-        end
+      if user_deleted_itself && !is_current_account_all_accounts
+        get_first_user_account_and_set_cookie
+        format.html { redirect_to "/dashboard", notice: "Member removed successfully" }
       else
-        @notice = "Oops! Something went wrong, please try again."
-        format.html { redirect_back fallback_location: root_path, notice: @notice  }
+        format.turbo_stream
+        format.html { redirect_to users_account_index_path, notice: "Member removed successfully" }
       end
     end
   end
