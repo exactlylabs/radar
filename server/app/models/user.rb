@@ -156,7 +156,16 @@ class User < ApplicationRecord
     settings
   end
 
+  protected
+
+  # Port of devise 5.0.3's reconfirmation fix; remove when devise is upgraded.
+  def postpone_email_change_until_confirmation_and_regenerate_confirmation_token
+    unconfirmed_email_will_change!
+    super
+  end
+
   private
+
   def update_and_tell_the_owner_of_a_taken_email(attributes)
     assign_attributes(attributes)
     email_owner = validate_and_find_email_owner
