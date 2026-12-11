@@ -19,6 +19,17 @@ class ClientPolicy < ApplicationPolicy
     end
   end
 
+  class ClaimableScope < Scope
+    EXACTLY_STAGING_ACCOUNT_ID = 96
+
+    def resolve
+      accounts = AccountPolicy::Scope.new(@auth_holder, Account).resolve
+      scope.where(account_id: nil, claimed_by_id: nil)
+           .or(scope.where(account_id: accounts.select(:id)))
+           .or(scope.where(account_id: EXACTLY_STAGING_ACCOUNT_ID))
+    end
+  end
+
   def superaccount_or_in_scope?
     scope = Scope.new(@auth_holder, Client)
     @auth_holder&.account.superaccount? || scope.resolve.where(id: @record.id).exists?

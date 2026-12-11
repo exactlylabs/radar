@@ -147,12 +147,10 @@ class ClientsController < ApplicationController
     respond_to do |format|
       if !@client
         format.json { render json: { msg: 'Client not found!' }, status: :not_found }
-      elsif @client.user.present?
+      elsif @client.user.present? || !policy_scope(Client, policy_scope_class: ClientPolicy::ClaimableScope).exists?(@client.id)
         format.json { render json: { msg: 'Client already claimed!' }, status: :bad_request }
-      elsif @client.user.nil?
-        format.json { render json: @client.to_json, status: :ok }
       else
-        format.json { render json: {}, status: :unprocessable_entity }
+        format.json { render json: {}, status: :ok }
       end
     end
   end
@@ -169,7 +167,7 @@ class ClientsController < ApplicationController
       @error = true
     end
 
-    @client = Client.find_by_unix_user(@client_id)
+    @client = policy_scope(Client, policy_scope_class: ClientPolicy::ClaimableScope).find_by(unix_user: @client_id)
     respond_to do |format|
       if !@error && @client && !@client.user
         @client.user = current_user
@@ -197,7 +195,7 @@ class ClientsController < ApplicationController
     @account = params[:account_id].present? ? policy_scope(Account).find(params[:account_id]) : current_account
 
     location = policy_scope(Location).where(id: @location_id).first if @location_id.present?
-    @client = Client.find_by_unix_user(@client_id)
+    @client = policy_scope(Client, policy_scope_class: ClientPolicy::ClaimableScope).find_by(unix_user: @client_id)
     if @client && !@client.user
       @client.user = current_user
       @client.location = location
@@ -606,7 +604,7 @@ class ClientsController < ApplicationController
   end
 
   def move_a_pod
-    @client = Client.find_by_unix_user(params[:unix_user])
+    @client = policy_scope(Client).find_by!(unix_user: params[:unix_user])
     if @client.update(location_id: @network.id, account_id: @network.account.id)
       @notice = "Your pod has been successfully moved to #{@network.name}"
     else
@@ -626,16 +624,12 @@ class ClientsController < ApplicationController
     end
     if !@client
       @error = ErrorsHelper::PodClaimErrors::PodNotFound
-    elsif @client.user.present? && @client.account_id != 96 # This is a wordaround to enable Exactly Staging's pods to be claimed
-      if can_move_pod_to_current_account(@client)
-        @error = ErrorsHelper::PodClaimErrors::PodBelongsToOneOfYourOtherAccounts
-      else
-        if @client.account == current_account
-          @error = ErrorsHelper::PodClaimErrors::PodIsAlreadyInYourAccount
-        else
-          @error = ErrorsHelper::PodClaimErrors::PodAlreadyClaimedBySomeoneElse
-        end
-      end
+    elsif !policy_scope(Client, policy_scope_class: ClientPolicy::ClaimableScope).exists?(@client.id)
+      @error = ErrorsHelper::PodClaimErrors::PodAlreadyClaimedBySomeoneElse
+    elsif @client.user.present? && can_move_pod_to_current_account(@client)
+      @error = ErrorsHelper::PodClaimErrors::PodBelongsToOneOfYourOtherAccounts
+    elsif @client.user.present? && @client.account == current_account
+      @error = ErrorsHelper::PodClaimErrors::PodIsAlreadyInYourAccount
     else
       @location = Location.new
       @clients_count += 1
@@ -659,9 +653,8 @@ class ClientsController < ApplicationController
 
   def move_claimed_pod
     @clients_count = params[:pods_count].present? ? params[:pods_count].to_i : 0
-    # Not using set_client as we don't want to throw here
     @unix_user = params[:pod_id]
-    @client = Client.find_by_unix_user(@unix_user)
+    @client = policy_scope(Client, policy_scope_class: ClientPolicy::ClaimableScope).find_by!(unix_user: @unix_user)
     @clients_count += 1
   end
 
@@ -955,8 +948,8 @@ class ClientsController < ApplicationController
           @location.save!
           if categories.present?
             now = Time.now
-            network_categories = categories.split(",").map { |category_id| {
-              category_id: category_id,
+            network_categories = policy_scope(Category).find(categories.split(",")).map { |category| {
+              category_id: category.id,
               location_id: @location.id,
               created_at: now,
               updated_at: now
@@ -989,7 +982,7 @@ class ClientsController < ApplicationController
     begin
       Client.transaction do
         @clients_ids.each do |client_id|
-          @client = Client.find_by_unix_user(client_id)
+          @client = policy_scope(Client, policy_scope_class: ClientPolicy::ClaimableScope).find_by!(unix_user: client_id)
           @client.account = @destination_account
           assign_pod_to_network(@destination_account, @destination_network_id, @network_assignment_type, @categories)
           @clients.append(@client)
@@ -1014,6 +1007,6 @@ class ClientsController < ApplicationController
   end
 
   def set_client_network
-    @network = Location.find(params[:network_id])
+    @network = policy_scope(Location).find(params[:network_id])
   end
 end
