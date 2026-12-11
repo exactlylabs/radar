@@ -1,67 +1,6 @@
 require "test_helper"
 
 class MobileAccountSettingsApiTest < ActionDispatch::IntegrationTest
-  test "when change email requested without auth, expect 401" do
-    post "/mobile_api/v1/user/email", params: { email: "test+new@test.com" }
-    assert_response :unauthorized
-  end
-
-  test "when change email requested, expect email code generated" do
-    m_user = mobile_user_device("test@test.com")
-    mobile_post(m_user, "/mobile_api/v1/user/email", params: {email: "test+new@test.com"})
-    assert_response :accepted
-
-    code = EmailVerificationCode.pending_change_email_for_user(m_user)
-    assert code.present?
-    assert !code.expired?
-  end
-
-  test "when change email requested, expect email sent" do
-    m_user = mobile_user_device("test@test.com")
-    assert_emails 1 do
-      mobile_post(m_user, "/mobile_api/v1/user/email", params: {email: "test+new@test.com"})
-    end
-  end
-
-  test "when change email requested, and previous code sent. Expect it to expire" do
-    m_user = mobile_user_device("test@test.com")
-    previous_code = verification_code("test+new@test.com", m_user: m_user, reason: :change_email)
-
-    mobile_post(m_user, "/mobile_api/v1/user/email", params: {email: "test+new@test.com"})
-
-    new_code = EmailVerificationCode.pending_change_email_for_user(m_user)
-    previous_code.reload
-
-    assert previous_code.expired?
-    assert_not_equal new_code, previous_code
-  end
-
-  test "when change email code sent, and code valid, expect user email changed" do
-    m_user = mobile_user_device("test@test.com")
-    code = verification_code("test+new@test.com", m_user: m_user, reason: :change_email)
-
-    mobile_post(m_user, "/mobile_api/v1/user/email/validate", params: {code: code.code})
-
-    code.reload
-    m_user.reload
-
-    assert_response :success
-    assert code.expired?
-    assert_equal "test+new@test.com", m_user.user.email
-  end
-
-  test "when change email code sent, and code invalid, expect 404 with not_found code error" do
-    m_user = mobile_user_device("test@test.com")
-    code = verification_code("test+new@test.com", m_user: m_user, reason: :change_email)
-
-    mobile_post(m_user, "/mobile_api/v1/user/email/validate", params: {code: code})
-    assert_response :not_found
-
-    assert_equal({
-      "error" => "Change email request not found.", "error_code" => "not_found"
-    }, @response.parsed_body)
-  end
-
   test "when patch settings sent with lon/lat, expect just home_lonlat updated" do
     m_user = mobile_user_device("test@test.com")
     mobile_patch(m_user, "/mobile_api/v1/user/settings", params: {home_latitude: 47, home_longitude: -122})

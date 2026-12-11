@@ -354,8 +354,6 @@ Rails.application.routes.draw do
       end
 
       namespace 'user' do
-        post 'email', action: 'change_email'
-        post 'email/validate', action: 'validate_code'
         patch 'settings', action: 'patch_settings'
         get 'settings', action: 'get_settings'
       end
