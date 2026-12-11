@@ -68,6 +68,16 @@ class AccountSettingsTest < ActionDispatch::IntegrationTest
     assert_redirected_to new_user_session_path
   end
 
+  test "a logged-out change on the password form goes to the log in and changes nothing" do
+    assert_no_changes -> { User.order(:id).pluck(:encrypted_password) } do
+      assert_no_emails do
+        change_password_with(PASSWORD)
+      end
+    end
+
+    assert_redirected_to new_user_session_path
+  end
+
   test "the password form asks for the current password" do
     sign_in users(:user1)
 
