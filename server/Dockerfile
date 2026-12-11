@@ -12,16 +12,19 @@ WORKDIR /rails
 ENV RAILS_ENV="production" \
   BUNDLE_DEPLOYMENT="1" \
   BUNDLE_PATH="/usr/local/bundle" \
-  BUNDLE_WITHOUT="development"
+  BUNDLE_WITHOUT="development:test" \
+  BOOTSNAP_CACHE_DIR="/var/cache"
 
-# Must match BUNDLED WITH in Gemfile.lock: bin/bundle refuses to run with any other version
-RUN gem install bundler -v 4.0.22 --no-document
+# The ruby image leaves the gem folder world-writable
+RUN chmod go-w "${BUNDLE_PATH}"
 
 RUN apt-get update -qq && \
   apt-get install --no-install-recommends -y curl libpq-dev libvips imagemagick && \
   rm -rf /var/lib/apt/lists /var/cache/apt/archives
 
 RUN apt upgrade -y
+
+RUN useradd rails --create-home --shell /bin/bash
 
 
 FROM base as build
@@ -46,9 +49,11 @@ RUN npm install --global yarn
 
 COPY Gemfile Gemfile.lock ./
 
-
-RUN bundle install && \
+RUN bundler_version="$(awk '/^BUNDLED WITH$/ { getline; print $1 }' Gemfile.lock)" && \
+  gem install bundler -v "${bundler_version:?no BUNDLED WITH version in Gemfile.lock}" --no-document && \
+  bundle install && \
   rm -rf ~/.bundle/ "${BUNDLE_PATH}"/ruby/*/cache "${BUNDLE_PATH}"/ruby/*/bundler/gems/*/.git && \
+  chmod -R go-w "${BUNDLE_PATH}" && \
   bundle exec bootsnap precompile --gemfile
 
 COPY . .
@@ -59,23 +64,20 @@ RUN echo "Building Assets using Node version $(node --version)"
 RUN SECRET_KEY_BASE=1 RAILS_LOG_TO_STDOUT=1 ./bin/rails assets:precompile && \
   rm -rf node_modules tmp/cache/assets tmp/cache/webpacker
 
+RUN chown -R rails:rails log storage tmp
+
 
 FROM base
 
 RUN apt-get update && apt-get install unzip libjemalloc2 libgeos-dev -y
 
 COPY --from=build /usr/local/bundle /usr/local/bundle
+COPY --from=build /var/cache/bootsnap /var/cache/bootsnap
 COPY --from=build /rails /rails
 
-# Run and own only the runtime files as a non-root user for security
-RUN useradd rails --create-home --shell /bin/bash && \
-  chown -R rails:rails db log storage tmp public app
-
-# wicked_pdf was throwing permission denied error when generating a PDF. This may be the cause.
-RUN chmod -R 777 /rails/tmp
-RUN chown -R rails:rails /usr/local/bundle/ruby/*/gems/
-
 USER rails:rails
+
+ENV BOOTSNAP_READONLY="1"
 
 ENV LD_PRELOAD="libjemalloc.so.2" \
   MALLOC_CONF="dirty_decay_ms:1000,narenas:2,background_thread:true"
