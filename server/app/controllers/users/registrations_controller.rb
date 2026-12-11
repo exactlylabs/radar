@@ -21,7 +21,7 @@ class Users::RegistrationsController < Devise::RegistrationsController
         set_cookie(:ftue_onboarding_modal, true)
         format.html { redirect_to new_user_confirmation_path }
       else
-        format.json { render json: { error: error, status: :unprocessable_entity } }
+        format.json { render json: { error: error }, status: :unprocessable_entity }
       end
     end
   end
@@ -46,7 +46,7 @@ class Users::RegistrationsController < Devise::RegistrationsController
     end
     respond_to do |format|
       if error
-        format.json { render json: { error: error, status: :unprocessable_entity } }
+        format.json { render json: { error: error }, status: :unprocessable_entity }
       elsif @user&.confirmed?
         sign_in @user
         format.html { redirect_to dashboard_path(invite: true), notice: "Registered successfully" }
