@@ -103,21 +103,22 @@ class UsersAccountController < ApplicationController
     is_current_account_all_accounts = current_account.is_all_accounts?
     is_more_than_one_member = (users_to_delete.count + invites_to_delete.count) > 1
 
+    UsersAccount.transaction do
+      users_to_delete.each(&:destroy!)
+      invites_to_delete.each(&:destroy!)
+    end
+
     respond_to do |format|
-      if users_to_delete.each(&:destroy) && invites_to_delete.each(&:destroy)
-        # If the user is removing itself from the users table
-        # then reassign the current_account to the first available if any
-        if did_user_remove_itself && !is_current_account_all_accounts
-          get_first_user_account_and_set_cookie
-          # Add status 303 to avoid DELETE to be proxied over to the redirected
-          # url. From: https://api.rubyonrails.org/classes/ActionController/Redirecting.html#:~:text=If%20you%20are,a%20GET%20request.
-          format.html { redirect_to "/dashboard", status: 303, notice: "#{is_more_than_one_member ? 'Members' : 'Member'} removed successfully" }
-        else
-          @notice = "#{is_more_than_one_member ? 'Members' : 'Member'} removed successfully"
-          format.turbo_stream
-        end
+      # If the user is removing itself from the users table
+      # then reassign the current_account to the first available if any
+      if did_user_remove_itself && !is_current_account_all_accounts
+        get_first_user_account_and_set_cookie
+        # Add status 303 to avoid DELETE to be proxied over to the redirected
+        # url. From: https://api.rubyonrails.org/classes/ActionController/Redirecting.html#:~:text=If%20you%20are,a%20GET%20request.
+        format.html { redirect_to "/dashboard", status: 303, notice: "#{is_more_than_one_member ? 'Members' : 'Member'} removed successfully" }
       else
-        format.html { redirect_to users_account_index_path, notice: "Error removing members."  }
+        @notice = "#{is_more_than_one_member ? 'Members' : 'Member'} removed successfully"
+        format.turbo_stream
       end
     end
   end
