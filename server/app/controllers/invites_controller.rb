@@ -1,6 +1,7 @@
 class InvitesController < ApplicationController
   before_action :authenticate_user!
   before_action :set_invite, only: [:accept, :decline]
+  before_action :require_managed_current_account, only: :invite_modal, unless: -> { current_account.is_all_accounts? }
 
   def create
     invite = params[:invite]
@@ -47,7 +48,6 @@ class InvitesController < ApplicationController
   end
 
   def invite_modal
-    managed_accounts.find(current_account.id) unless current_account.is_all_accounts?
   end
 
   def resend

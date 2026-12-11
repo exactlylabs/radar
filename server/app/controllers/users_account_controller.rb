@@ -1,6 +1,7 @@
 class UsersAccountController < ApplicationController
   before_action :authenticate_user!
   before_action :check_account_presence
+  before_action :require_managed_current_account, only: :shared
 
   def index
     # Sorting here instead of in the view because I want users to appear first, then invites
@@ -39,7 +40,6 @@ class UsersAccountController < ApplicationController
   end
 
   def shared
-    managed_accounts.find(current_account.id)
     respond_to do |format|
       format.html { render "users/shared" }
     end
