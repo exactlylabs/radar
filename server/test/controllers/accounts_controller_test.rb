@@ -125,6 +125,19 @@ class AccountsControllerTest < ActionDispatch::IntegrationTest
     assert_not_equal @shared_with_user_account.id.to_s, cookies[:radar_current_account_id]
   end
 
+  test "a deleted account that is still selected gives way to an account the user is a member of" do
+    deleted_account = Account.create!(name: "Deleted Account", account_type: :organization)
+    UsersAccount.create!(user: @user, account: deleted_account, joined_at: Time.now)
+    delete account_path(deleted_account)
+    cookies[:radar_current_account_id] = deleted_account.id.to_s
+
+    get users_account_index_path
+
+    assert_response :ok
+    assert_equal @account.id.to_s, cookies[:radar_current_account_id]
+    assert_not_includes response.body, "Deleted Account"
+  end
+
   test "a former member of a deleted account with no account selected lands on the empty state" do
     delete account_path(@account)
     cookies.delete(:radar_current_account_id)
