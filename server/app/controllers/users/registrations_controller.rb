@@ -2,7 +2,7 @@
 
 class Users::RegistrationsController < Devise::RegistrationsController
   include EmailToConfirmSession
-  prepend_before_action :authenticate_scope!, only: [:edit, :edit_password, :edit_email, :update, :update_email, :destroy]
+  prepend_before_action :authenticate_scope!, only: [:edit, :edit_password, :update_password, :edit_email, :update, :update_email, :destroy]
   prepend_before_action :set_minimum_password_length, only: [:new, :edit, :edit_email]
   before_action :set_invite, only: [:render_invite_sign_up, :render_invite_sign_in, :sign_from_invite, :create_from_invite]
   before_action :set_auth_holder, only: [:edit]
