@@ -279,6 +279,24 @@ class EmailConfirmationTest < ActionDispatch::IntegrationTest
     assert_redirected_to dashboard_path
   end
 
+  test "every click on the link of a user who has no password leads to setting one until it is set" do
+    mobile_user("app@example.com")
+    sign_up("app@example.com")
+    confirmation_token = confirmation_token_in(ActionMailer::Base.deliveries.last)
+    get user_confirmation_path(confirmation_token: confirmation_token)
+
+    get user_confirmation_path(confirmation_token: confirmation_token)
+
+    assert_redirected_to_set_password
+    reset_password_token = Rack::Utils.parse_query(URI(response.location).query)["reset_password_token"]
+    put user_password_path, params: { user: { reset_password_token: reset_password_token, password: "owner-password", password_confirmation: "owner-password" } }
+    assert_redirected_to dashboard_path
+    reset!
+    get user_confirmation_path(confirmation_token: confirmation_token)
+    assert_response :ok
+    assert_includes response.body, I18n.t("errors.messages.already_confirmed")
+  end
+
   test "invite sign up with the invited email logs the user in without a confirmation link" do
     token = invite_token("Invited@Example.com")
 
