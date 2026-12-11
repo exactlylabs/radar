@@ -3,6 +3,7 @@ require "test_helper"
 class AccountSettingsTest < ActionDispatch::IntegrationTest
   PASSWORD = "user1test1234"
   TURBO_FORM = { "Accept" => "text/vnd.turbo-stream.html, text/html, application/xhtml+xml" }
+  HTML_FORM = { "Accept" => "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8" }
 
   def logs_in?(email, password)
     reset!
@@ -73,6 +74,32 @@ class AccountSettingsTest < ActionDispatch::IntegrationTest
       assert_no_emails do
         change_password_with(PASSWORD)
       end
+    end
+
+    assert_redirected_to new_user_session_path
+  end
+
+  test "a logged-out change on the profile form goes to the log in and changes nothing" do
+    assert_no_changes -> { User.order(:id).pluck(:first_name, :last_name) } do
+      assert_no_difference -> { ActiveStorage::Attachment.count } do
+        patch update_authed_name_and_avatar_path, params: { user: { first_name: "Renamed", last_name: "User", avatar: fixture_file_upload("avatar.png", "image/png") } }, headers: TURBO_FORM
+      end
+    end
+
+    assert_redirected_to new_user_session_path
+  end
+
+  test "a logged-out change on the profile picture form goes to the log in and changes nothing" do
+    assert_no_difference -> { ActiveStorage::Attachment.count } do
+      patch update_authed_avatar_path, params: { user: { avatar: fixture_file_upload("avatar.png", "image/png") } }, headers: HTML_FORM
+    end
+
+    assert_redirected_to new_user_session_path
+  end
+
+  test "a logged-out name change goes to the log in and changes nothing" do
+    assert_no_changes -> { User.order(:id).pluck(:first_name, :last_name) } do
+      patch update_authed_user_name_path, params: { user: { first_name: "Renamed", last_name: "User" } }, headers: TURBO_FORM
     end
 
     assert_redirected_to new_user_session_path
