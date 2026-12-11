@@ -1,12 +1,12 @@
 class SharedUsersAccountController < ApplicationController
   before_action :authenticate_user!
+  before_action :require_managed_current_account
 
   def delegate_access
-    account = managed_accounts.find(current_account.id)
     share_to_ids = params[:share_to].present? ? [*params[:share_to]] : []
     new_selected_ids = policy_scope(Account).find(share_to_ids).map(&:id)
 
-    current_shared_accounts = policy_scope(SharedAccount).where(original_account_id: account.id, shared_to_account_id: policy_scope(Account).select(:id))
+    current_shared_accounts = policy_scope(SharedAccount).where(original_account_id: current_account.id, shared_to_account_id: policy_scope(Account).select(:id))
     current_shared_to_account_ids = current_shared_accounts.pluck(:shared_to_account_id)
 
     # find new ids to add (prevent adding dups)
@@ -19,7 +19,7 @@ class SharedUsersAccountController < ApplicationController
     SharedAccount.transaction do
       account_ids_to_add.each do |id|
         new_shared_account = SharedAccount.new
-        new_shared_account.original_account_id = account.id
+        new_shared_account.original_account_id = current_account.id
         new_shared_account.shared_to_account_id = id
         new_shared_account.shared_at = Time.now
         new_shared_account.save!

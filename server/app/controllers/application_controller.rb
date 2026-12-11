@@ -174,6 +174,10 @@ class ApplicationController < ActionController::Base
     policy_scope(Account, policy_scope_class: AccountPolicy::ScopeWithoutShared)
   end
 
+  def require_managed_current_account
+    managed_accounts.find(current_account.id)
+  end
+
   def is_all_accounts_id(account_id)
     account_id == -1 || account_id == "-1"
   end
