@@ -103,8 +103,6 @@ class UsersAccountController < ApplicationController
     end
 
     respond_to do |format|
-      # If the user is removing itself from the users table
-      # then reassign the current_account to the first available if any
       if did_user_remove_itself && !is_current_account_all_accounts
         get_first_user_account_and_set_cookie
         # Add status 303 to avoid DELETE to be proxied over to the redirected
