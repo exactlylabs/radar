@@ -21,7 +21,7 @@ RUN apt-get update -qq && \
   apt-get install --no-install-recommends -y curl libpq5 libvips imagemagick libjemalloc2 libgeos-c1t64 && \
   rm -rf /var/lib/apt/lists /var/cache/apt/archives
 
-RUN useradd rails --create-home --shell /bin/bash
+RUN useradd rails --no-create-home --shell /bin/bash
 
 
 FROM base as build
@@ -71,7 +71,8 @@ COPY config/imagemagick/policy.xml /etc/ImageMagick-7/policy.xml
 
 USER rails:rails
 
-ENV BOOTSNAP_READONLY="1"
+ENV BOOTSNAP_READONLY="1" \
+  BUNDLE_USER_HOME="/home/rails/.bundle"
 
 ENV LD_PRELOAD="libjemalloc.so.2" \
   MALLOC_CONF="dirty_decay_ms:1000,narenas:2,background_thread:true"
