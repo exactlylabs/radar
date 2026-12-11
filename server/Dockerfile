@@ -1,7 +1,5 @@
 # syntax = docker/dockerfile:1
-# Make sure RUBY_VERSION matches the Ruby version in .ruby-version and Gemfile
-ARG RUBY_VERSION=3.2.11
-FROM  registry.docker.com/library/ruby:$RUBY_VERSION-slim as base
+FROM registry.docker.com/library/ruby:3.2.11-slim@sha256:84184c9e2c368885a1d0c93ad1953c33d81081058d274b87b4aa6f3e209e5d16 as base
 
 ARG BUILDPLATFORM
 ARG TARGETPLATFORM
@@ -19,10 +17,9 @@ ENV RAILS_ENV="production" \
 RUN chmod go-w "${BUNDLE_PATH}"
 
 RUN apt-get update -qq && \
-  apt-get install --no-install-recommends -y curl libpq-dev libvips imagemagick && \
+  apt-get upgrade -y && \
+  apt-get install --no-install-recommends -y curl libpq5 libvips imagemagick libjemalloc2 libgeos-c1t64 && \
   rm -rf /var/lib/apt/lists /var/cache/apt/archives
-
-RUN apt upgrade -y
 
 RUN useradd rails --create-home --shell /bin/bash
 
@@ -30,7 +27,7 @@ RUN useradd rails --create-home --shell /bin/bash
 FROM base as build
 
 RUN apt-get update -qq && \
-  apt-get install --no-install-recommends -y build-essential git libpq-dev libvips pkg-config libgeos-dev xz-utils
+  apt-get install --no-install-recommends -y build-essential git libpq-dev pkg-config libgeos-dev xz-utils
 
 # Checksums from https://nodejs.org/dist/v16.20.2/SHASUMS256.txt
 RUN arch="$(dpkg --print-architecture)" && \
@@ -66,8 +63,6 @@ RUN chown -R rails:rails log storage tmp
 
 
 FROM base
-
-RUN apt-get update && apt-get install unzip libjemalloc2 libgeos-dev -y
 
 COPY --from=build /usr/local/bundle /usr/local/bundle
 COPY --from=build /var/cache/bootsnap /var/cache/bootsnap
