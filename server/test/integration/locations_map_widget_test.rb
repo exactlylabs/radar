@@ -27,6 +27,21 @@ class LocationsMapWidgetTest < ActionDispatch::IntegrationTest
     assert_equal ["750.0 Mbps", "750.0", "50.0%"], [shown, row["data-location-download"], row["data-location-download-diff"]]
   end
 
+  test "a network's row carries the mean upload of its pod's tests and the change from the previous period" do
+    previous_start, current_start, = get_current_and_previous_period(LAST_7_DAYS)
+    3.times do |hour|
+      add_hourly_tests((previous_start + 1.day).beginning_of_hour + hour.hours, ndt7: 400, ookla: 600)
+      add_hourly_tests((current_start + 1.day).beginning_of_hour + hour.hours, ndt7: 600, ookla: 1200)
+    end
+    RefreshAggregatedMeasurementsJob.rebuild_all!
+
+    get search_locations_path(days: LAST_7_DAYS, format: :turbo_stream)
+
+    assert_response :success
+    row = assert_select("[data-location-id=?]", @location.id.to_s, count: 1).first
+    assert_equal ["90.0", "80.0%"], [row["data-location-upload"], row["data-location-upload-diff"]]
+  end
+
   private
 
   def add_hourly_tests(hour, ndt7:, ookla:)
