@@ -6,27 +6,16 @@ module ClientApi
       before_action :check_allowed_origin
       after_action :set_cors_headers
 
+      def too_many_requests
+        self.status, refusal_headers, self.response_body = request.env.fetch("request_limits.refusal")
+        response.headers.merge!(refusal_headers)
+      end
+
       def check_preflight
         head :no_content
       end
 
       protected
-
-      def rate_limit
-        client_ip = request.remote_ip
-        key = "count:#{client_ip}"
-
-        count = REDIS.incr(key)
-        if count == 1
-          REDIS.expire(key, 60) # 1 minute
-        end
-
-        if count.to_i > 10 # 10 requests per minute
-          render status: :too_many_requests, json: { message: "You have fired too many requests. Please wait some time before requesting this resource again." }
-          return
-        end
-        true
-      end
 
       def set_client
         @widget_client = WidgetClient.where(id: params[:client_id]).first
