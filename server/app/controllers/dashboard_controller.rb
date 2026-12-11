@@ -147,7 +147,7 @@ class DashboardController < ApplicationController
     prev_period_start = measurements_prev_and_current_period[0]
     current_period_start = measurements_prev_and_current_period[1]
     current_period_end = measurements_prev_and_current_period[2]
-    @locations = @locations.for_period_diff_comparison(prev_period_start, current_period_start, current_period_start, current_period_end)
+    @locations = @locations.for_period_diff_comparison(prev_period_start, current_period_start, current_period_end)
 
     respond_to do |format|
       format.turbo_stream
