@@ -30,5 +30,5 @@ To rename or delete an **Account**, invite people to it, remove its **Members** 
 ## Speed tests
 
 **Period average**:
-The mean speed of every test that a network or a pod ran in a period, each test counted once. The dashboard map widget, the network page and the pod page show it. The map widget counts whole hours, so each of its periods starts at the top of the hour that holds the period's start.
+The mean speed of every test that a network or a pod ran in a period, each test counted once.
 _Avoid_: median, average of hourly medians
