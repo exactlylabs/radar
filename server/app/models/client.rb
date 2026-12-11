@@ -986,9 +986,7 @@ class Client < ApplicationRecord
   private
 
   def create_ids
-    o = [('a'..'z'), (0..9)].map(&:to_a).flatten - [0, 1, 'o', 'l']
-    string = (0...11).map { o[rand(o.length)] }.join
-    self.unix_user = "r#{string}"
+    self.unix_user = "r#{SecretsHelper.create_secret(11, [*'A'..'Z', 0, 1, 'o', 'l'])}"
   end
 
   def update_versions
