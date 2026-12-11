@@ -44,6 +44,15 @@ class InviteLogInTest < ActionDispatch::IntegrationTest
     assert_equal locked, invite_log_in_answers(token, "superuser1@e.com", "wrong-password")
   end
 
+  test "a blank password for a user counts no failed attempt and gets the answer of an email with no account" do
+    token = invite_token("invited@example.com")
+
+    blank_password = invite_log_in_answers(token, "user1@e.com", "")
+
+    assert_equal 0, users(:user1).reload.failed_attempts
+    assert_equal invite_log_in_answers(token, "nobody@example.com", ""), blank_password
+  end
+
   test "a wrong password with another user logged in joins no one, and the invite still works" do
     token = invite_token("invited@example.com")
     other = User.create!(first_name: "Other", last_name: "User", email: "other@example.com", password: "password1234", confirmed_at: Time.current)
