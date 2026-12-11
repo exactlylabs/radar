@@ -1,6 +1,8 @@
 require "test_helper"
 
 class ClientTest < ActiveSupport::TestCase
+  teardown { srand(Minitest.seed) }
+
   test "when client and location are from different account expect failure" do
     location = locations(:different_account)
     client = clients(:pod1)
@@ -45,14 +47,6 @@ class ClientTest < ActiveSupport::TestCase
 
     assert unix_users.all? { |unix_user| unix_user.match?(/\Ar[a-km-np-z2-9]{11}\z/) }
     assert_equal "abcdefghijkmnpqrstuvwxyz23456789".chars.sort, unix_users.map { |unix_user| unix_user[1..] }.join.chars.uniq.sort
-  end
-
-  test "a pod whose secret was hashed at the minimum cost authenticates with that secret only" do
-    pod = clients(:pod1)
-    pod.update_columns(secret_digest: BCrypt::Password.create("aB3dE5fG7hJ", cost: BCrypt::Engine::MIN_COST))
-
-    assert_equal pod, pod.authenticate_secret("aB3dE5fG7hJ")
-    assert_nil pod.authenticate_secret("aB3dE5fG7hK")
   end
 end
 

@@ -1,6 +1,8 @@
 require "test_helper"
 
 class SecretsHelperTest < ActiveSupport::TestCase
+  teardown { srand(Minitest.seed) }
+
   def pod_secret_characters
     "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789".chars.sort
   end
