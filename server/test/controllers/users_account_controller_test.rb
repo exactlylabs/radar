@@ -149,6 +149,19 @@ class UsersAccountControllerTest < ActionDispatch::IntegrationTest
     assert_not Invite.exists?(@invite.id)
   end
 
+  test "a bulk remove that cannot remove one row raises and removes nothing" do
+    cookies[:radar_current_account_id] = @account.id.to_s
+    refuse_destroy = Module.new { def self.before_destroy(_invite) = throw(:abort) }
+    Invite.before_destroy(refuse_destroy)
+
+    assert_raises(ActiveRecord::RecordNotDestroyed) { bulk_remove([@zed_row], [@invite]) }
+
+    assert UsersAccount.exists?(@zed_row.id)
+    assert Invite.exists?(@invite.id)
+  ensure
+    Invite.skip_callback(:destroy, :before, refuse_destroy)
+  end
+
   test "a super user removes members and invites of an account they are not a member of" do
     sign_in users(:superuser1)
     cookies[:radar_current_account_id] = @shared_account.id.to_s
