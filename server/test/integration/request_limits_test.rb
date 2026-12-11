@@ -198,6 +198,88 @@ class RequestLimitsTest < ActionDispatch::IntegrationTest
     assert_equal({ "error" => "Too many requests. Please wait 5 minutes and try again." }, response.parsed_body)
   end
 
+  test "two visitors to a pod's public page each run a test, wait for its result and run another, three times in an hour, and none is refused" do
+    pod = pod_requests("pod1")
+    result = fixture_file_upload("result_with_lastServerMeasurement_on_download_and_upload.json", "application/json")
+
+    2.times do
+      visitor = from(random_address)
+      3.times do
+        post "/clients/pod1/run_public_test", headers: visitor
+        assert_response :redirect
+        assert clients(:pod1).reload.test_requested
+        post "/clients/pod1/measurements", params: { client_secret: "pod1-secret", measurement: { style: "NDT7", interface: "eth0", wireless: "false", result: result } }, headers: pod
+        assert_response :created
+        assert_not clients(:pod1).reload.test_requested
+      end
+    end
+  end
+
+  test "a pod's public tests refused past its limit are reported to Sentry once, under the pod" do
+    fill_counter("public-tests/pod", "pod1")
+
+    stages = sentry_events_in_app(<<~'RUBY')
+      3.times { record.(app.post("/clients/pod1/run_public_test", "REMOTE_ADDR" => "100.64.0.1").status) }
+    RUBY
+
+    assert_equal [429] * 3, stages.map { |stage| stage["status"] }
+    reported = stages.last["events"].map { |event| [event["message"], event["tags"]["request_limit_key"]] }
+    assert_equal [["Request limit reached: public-tests/pod, 6 per 1 hour", "pod1"]], reported
+  end
+
+  test "public tests of one pod past six in an hour are refused, whatever the address or path, and other pods still test" do
+    ["/clients/pod1/run_public_test", "/pods/pod1/run_public_test", "/clients/%70od1/run_public_test", "/clients/pod1/run_public_test.html", "/pods/pod1/run_public_test/", "//clients/pod1/run_public_test"].each do |path|
+      post path, headers: from(random_address)
+      assert_not_equal 429, response.status, path
+    end
+
+    post "/clients/pod1/run_public_test", headers: from(random_address)
+    assert_response :too_many_requests
+    assert_equal "3600", response.headers["Retry-After"]
+
+    post "/clients/pod2/run_public_test", headers: from(random_address)
+    assert_response :redirect
+  end
+
+  test "public tests of pods that do not exist count per address, not per id, past sixty in an hour, and leave real pods alone" do
+    7.times do
+      assert_raises(ActiveRecord::RecordNotFound) { post "/clients/no-such-pod/run_public_test", headers: from(random_address) }
+    end
+    address = random_address
+    fill_counter("unknown-pod-tests/address", address)
+
+    post "/pods/no-such-pod-2/run_public_test", headers: from(address)
+    assert_response :too_many_requests
+    assert_equal "3600", response.headers["Retry-After"]
+
+    post "/clients/pod1/run_public_test", headers: from(address)
+    assert_response :redirect
+  end
+
+  test "public tests for ids no pod can have get the app's own answer and no error from the limits, count per address, and are refused past sixty" do
+    ids = { "%FF" => "100.64.7.1", "%00" => "100.64.7.2" }
+    ids.each_value { |address| fill_counter("unknown-pod-tests/address", address, short_by: 1) }
+
+    stages = sentry_events_in_app(<<~RUBY)
+      Rails.application.env_config["action_dispatch.show_exceptions"] = true
+      #{ids.inspect}.each do |id, address|
+        public_test = -> { app.post("/clients/\#{id}/run_public_test", "REMOTE_ADDR" => address).status }
+        Rack::Attack.enabled = false
+        record.(public_test.())
+        Rack::Attack.enabled = true
+        2.times { record.(public_test.()) }
+      end
+    RUBY
+
+    answers = stages.each_with_index.map do |stage, i|
+      new_events = stage["events"].drop(i.zero? ? 0 : stages[i - 1]["events"].size)
+      [stage["status"], new_events.flat_map { |event| event.dig("exception", "values").to_a.map { |error| error["type"] } }]
+    end
+    invalid_text, nul_byte = answers.each_slice(3).to_a
+    assert_equal [[400, []], [400, []], [429, []]], invalid_text
+    assert_equal [nul_byte.first, nul_byte.first, [429, []]], nul_byte
+  end
+
   test "a secret check sent as a form's POST for PUT is counted with the others" do
     address = random_address
     fill_counter("secret-checks/address", address)

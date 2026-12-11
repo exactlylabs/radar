@@ -26,9 +26,9 @@ module RequestLimitsTestHelper
     "100.#{64 + SecureRandom.random_number(64)}.#{SecureRandom.random_number(256)}.#{SecureRandom.random_number(256)}"
   end
 
-  def fill_counter(throttle_name, key)
+  def fill_counter(throttle_name, key, short_by: 0)
     throttle = Rack::Attack.throttles.fetch(throttle_name)
-    throttle.limit.times { Rack::Attack.cache.count("#{throttle_name}:#{key}", throttle.period) }
+    (throttle.limit - short_by).times { Rack::Attack.cache.count("#{throttle_name}:#{key}", throttle.period) }
   end
 
   def fill_every_counter(address:, pod:)

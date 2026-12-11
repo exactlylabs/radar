@@ -20,6 +20,9 @@ Rack::Attack.throttled_responder = lambda do |req|
   end
 end
 
+public_test_pod = ->(req) { ActionDispatch::Journey::Router::Utils.unescape_uri(req.path.split("/")[2]) }
+pod_id_shape = /\A[a-zA-Z0-9]+\z/
+
 request_kind = lambda do |req|
   method = req.head? ? "GET" : req.request_method
   path_without_format = req.path.sub(%r{\.[^/.]+\z}, "")
@@ -55,6 +58,9 @@ request_kind = lambda do |req|
     "pod-registrations"
   in ["POST", "/get_started_modal_step_1_submit" | "/get_started_modal_step_2_submit"]
     "get-started-forms"
+  in ["POST", %r{\A/(clients|pods)/[^/]+/run_public_test\z}]
+    pod = public_test_pod.call(req)
+    pod.valid_encoding? && pod.match?(pod_id_shape) && Client.exists?(unix_user: pod) ? "public-tests" : "unknown-pod-tests"
   else
     nil
   end
@@ -65,6 +71,7 @@ request_keys = {
     address = IPAddr.new(req.ip).native
     address.ipv6? ? address.mask(64).to_s : address.to_s
   end,
+  pod: public_test_pod
 }
 
 {
@@ -80,10 +87,13 @@ request_keys = {
   "widget-api" => { address: [2000, 5.minutes] },
   "pod-registrations" => { address: [300, 1.hour] },
   "get-started-forms" => { address: [300, 10.minutes] },
+  "public-tests" => { pod: [6, 1.hour] },
+  "unknown-pod-tests" => { address: [60, 1.hour] },
 }.each do |kind, limits|
   limits.each do |key, (limit, period)|
     Rack::Attack.throttle("#{kind}/#{key}", limit: limit, period: period) do |req|
-      request_keys.fetch(key).call(req) if request_kind.call(req) == kind
+      req_kind = req.env.fetch("request_limits.kind") { |name| req.env[name] = request_kind.call(req) }
+      request_keys.fetch(key).call(req) if req_kind == kind
     end
   end
 end
@@ -96,9 +106,11 @@ ActiveSupport::Notifications.subscribe("throttle.rack_attack") do |*, payload|
   Rails.logger.warn("Request limit reached: rule=#{rule} key=#{key} #{req.request_method} #{req.path}")
   next unless match[:count] == match[:limit] + 1
 
-  address = IPAddr.new(key)
-  prefix = address.ipv4? ? 24 : 48
-  key = "#{address.mask(prefix)}/#{prefix}"
+  if rule.end_with?("/address")
+    address = IPAddr.new(key)
+    prefix = address.ipv4? ? 24 : 48
+    key = "#{address.mask(prefix)}/#{prefix}"
+  end
   next unless Rack::Attack.cache.count("reported/#{rule}:#{key}", 1.hour) == 1
 
   window = ActiveSupport::Duration.build(match[:period]).inspect
