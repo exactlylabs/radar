@@ -458,6 +458,8 @@ GEM
     raabro (1.5.0)
     racc (1.8.1)
     rack (2.2.26)
+    rack-attack (6.8.0)
+      rack (>= 1.0, < 4)
     rack-cors (2.0.2)
       rack (>= 2.0.0)
     rack-mini-profiler (2.3.4)
@@ -683,6 +685,7 @@ DEPENDENCIES
   bootsnap (>= 1.4.4)
   byebug
   capybara (>= 3.26)
+  connection_pool (~> 2.5)
   devise
   discordrb
   dotenv-rails
@@ -714,6 +717,7 @@ DEPENDENCIES
   pg (~> 1.5)
   puma (~> 7.2)
   pundit
+  rack-attack (~> 6.8)
   rack-cors
   rack-mini-profiler (~> 2.0)
   rails (~> 6.1.4, >= 6.1.4.1)

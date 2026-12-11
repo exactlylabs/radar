@@ -3,6 +3,71 @@ require_relative "../config/environment"
 require "rails/test_help"
 require 'minitest/autorun'
 require "websocket/driver"
+require "open3"
+
+module RequestLimitsTestHelper
+  extend ActiveSupport::Concern
+
+  included do
+    setup do
+      Rack::Attack.enabled = true
+      Rack::Attack.cache.prefix = "rack::attack:test-#{SecureRandom.hex(8)}"
+      travel_to Time.current.beginning_of_hour
+    end
+
+    teardown do
+      REDIS.scan_each(match: "#{Rack::Attack.cache.prefix}:*").each_slice(100) { |keys| REDIS.del(*keys) }
+      Rack::Attack.cache.prefix = "rack::attack"
+      Rack::Attack.enabled = false
+    end
+  end
+
+  def random_address
+    "100.#{64 + SecureRandom.random_number(64)}.#{SecureRandom.random_number(256)}.#{SecureRandom.random_number(256)}"
+  end
+
+  def fill_counter(throttle_name, key)
+    throttle = Rack::Attack.throttles.fetch(throttle_name)
+    throttle.limit.times { Rack::Attack.cache.count("#{throttle_name}:#{key}", throttle.period) }
+  end
+
+  def fill_every_counter(address:, pod:)
+    Rack::Attack.throttles.each_key do |name|
+      fill_counter(name, name.end_with?("/pod") ? pod : address)
+    end
+  end
+
+  def run_in_app(script, redis_url: ENV.fetch("REDIS_URL", "redis://localhost:6379"))
+    app_env = { "RAILS_ENV" => "test", "REDIS_URL" => redis_url, "DISABLE_SPRING" => "1", "RAILS_MAX_THREADS" => "5", "DB_MAX_POOL_SIZE" => "10" }
+    output, errors, status = Bundler.with_original_env do
+      Open3.capture3(app_env, "bin/rails", "runner", script, chdir: Rails.root.to_s)
+    end
+    assert status.success?, errors
+    JSON.parse(output.lines.last)
+  end
+
+  # Sentry's test client outlives a test in the same process, so the steps run in a new one, from this test's time.
+  def sentry_events_in_app(steps)
+    run_in_app(<<~RUBY)
+      require "sentry/test_helper"
+      require "active_support/testing/time_helpers"
+      include Sentry::TestHelper
+      include ActiveSupport::Testing::TimeHelpers
+      setup_sentry_test
+      Rack::Attack.enabled = true
+      Rack::Attack.cache.prefix = #{Rack::Attack.cache.prefix.inspect}
+      travel_to Time.at(#{Time.current.to_i})
+      app = Rack::MockRequest.new(Rails.application)
+      stages = []
+      record = ->(status) { stages << { "status" => status, "events" => sentry_events.map(&:to_json_compatible) } }
+      ActiveRecord::Base.transaction do
+        #{steps}
+        raise ActiveRecord::Rollback
+      end
+      puts JSON.generate(stages)
+    RUBY
+  end
+end
 
 class ActiveSupport::TestCase
   # Run tests in parallel with specified workers

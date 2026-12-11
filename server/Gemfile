@@ -75,6 +75,8 @@ gem "devise"
 gem "geocoder"
 gem "google-cloud-storage"
 gem "pundit"
+gem "rack-attack", "~> 6.8"
+gem "connection_pool", "~> 2.5"
 gem "sshkey"
 
 gem "lograge"
