@@ -30,6 +30,7 @@ class User < ApplicationRecord
     raise ActiveRecord::RecordInvalid, user if user.errors.any?
 
     if owner&.pods_access?
+      owner.update_column(:encrypted_password, "") unless owner.confirmed?
       owner.send_sign_up_instructions
       return SignUp.new(email: user.email, new_web_user: nil)
     end
