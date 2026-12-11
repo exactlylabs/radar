@@ -13,11 +13,13 @@ class UpdateGroupsController < ApplicationController
 
   # GET /update_groups/new
   def new
+    authorize UpdateGroup, :manage?
     @update_group = UpdateGroup.new
   end
 
   # POST /update_groups
   def create
+    authorize UpdateGroup, :manage?
     @update_group = UpdateGroup.new(update_group_params)
     if @update_group.save
       notice = 'Release Group was successfully created.'
