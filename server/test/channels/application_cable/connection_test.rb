@@ -28,22 +28,16 @@ class ApplicationCable::ConnectionTest < ActionCable::Connection::TestCase
     assert_equal users(:user1), connection.current_user
   end
 
-  test "identifies a browser socket by the user its session holds" do
-    connect "/cable", **browser_with_session(users(:user1))
-
-    assert_equal users(:user1), connection.current_user
-  end
-
   test "rejects a browser socket whose session user is locked" do
     users(:user1).lock_access!(send_instructions: false)
 
-    assert_reject_connection { connect "/cable", **browser_with_session(users(:user1)) }
+    assert_reject_connection { connect "/cable", **browser(users(:user1)) }
   end
 
   test "rejects a browser socket whose session user has not confirmed the email" do
     users(:user1).update!(confirmed_at: nil)
 
-    assert_reject_connection { connect "/cable", **browser_with_session(users(:user1)) }
+    assert_reject_connection { connect "/cable", **browser(users(:user1)) }
   end
 
   test "connects the pod agent handshake as its pod" do
@@ -96,10 +90,10 @@ class ApplicationCable::ConnectionTest < ActionCable::Connection::TestCase
     end
   end
 
-  test "checks the origin of a browser socket that sends Sec-Radar-Tool" do
+  test "refuses a browser socket from another site that sends Sec-Radar-Tool" do
     headers = { "User-Agent" => BROWSER_AGENT, "Origin" => "https://elsewhere.example", "Sec-Radar-Tool" => "true" }
 
-    assert_not origin_allowed?("/cable", headers)
+    assert_equal 404, upgrade_status(ActionCable.server, "/cable", headers)
   end
 
   test "accepts a browser socket from the app's own origin" do
@@ -117,18 +111,14 @@ class ApplicationCable::ConnectionTest < ActionCable::Connection::TestCase
   private
 
   def warden(user)
-    Struct.new(:user).new(user)
+    manager = Warden::Manager.new(nil) { |config| config.merge!(Devise.warden_config) }
+    Warden::Proxy.new({ "rack.session" => {} }, manager).tap do |proxy|
+      proxy.session_serializer.store(user, :user) if user
+    end
   end
 
   def browser(user)
     { headers: { "User-Agent" => BROWSER_AGENT, "Origin" => "http://example.org" }, env: { "warden" => warden(user) } }
-  end
-
-  def browser_with_session(user)
-    manager = Warden::Manager.new(nil) { |config| config.merge!(Devise.warden_config) }
-    warden = Warden::Proxy.new({ "rack.session" => {} }, manager)
-    warden.session_serializer.store(user, :user)
-    browser(nil).merge(env: { "warden" => warden })
   end
 
   def agent_handshake(credential)
@@ -149,8 +139,6 @@ class ApplicationCable::ConnectionTest < ActionCable::Connection::TestCase
   end
 
   def origin_allowed?(path, headers)
-    env = Rack::MockRequest.env_for(path, "HTTP_HOST" => "example.org")
-    ActionDispatch::Http::Headers.from_hash(env).merge!(headers)
-    ApplicationCable::Connection.new(ActionCable.server, env).send(:allow_request_origin?)
+    ApplicationCable::Connection.new(ActionCable.server, socket_request(path, headers)).send(:allow_request_origin?)
   end
 end
