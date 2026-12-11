@@ -56,7 +56,8 @@ COPY . .
 RUN bundle exec bootsnap precompile app/ lib/
 
 RUN echo "Building Assets using Node version $(node --version)"
-RUN SECRET_KEY_BASE=1 ./bin/rails assets:precompile
+RUN SECRET_KEY_BASE=1 RAILS_LOG_TO_STDOUT=1 ./bin/rails assets:precompile && \
+  rm -rf node_modules tmp/cache/assets tmp/cache/webpacker
 
 
 FROM base
@@ -75,8 +76,6 @@ RUN chmod -R 777 /rails/tmp
 RUN chown -R rails:rails /usr/local/bundle/ruby/*/gems/
 
 USER rails:rails
-
-COPY ./bin/docker-entrypoint ./bin/docker-entrypoint
 
 ENV LD_PRELOAD="libjemalloc.so.2" \
   MALLOC_CONF="dirty_decay_ms:1000,narenas:2,background_thread:true"
