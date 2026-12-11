@@ -98,6 +98,22 @@ class UsersAccountControllerTest < ActionDispatch::IntegrationTest
     assert Invite.exists?(@shared_invite.id)
   end
 
+  test "a guest cannot bulk remove only a pending invite of a shared account" do
+    cookies[:radar_current_account_id] = @shared_account.id.to_s
+
+    assert_raises(ActiveRecord::RecordNotFound) { bulk_remove([], [@shared_invite]) }
+
+    assert Invite.exists?(@shared_invite.id)
+  end
+
+  test "a guest cannot bulk remove only a pending invite of a shared account from all accounts" do
+    cookies[:radar_current_account_id] = "-1"
+
+    assert_raises(ActiveRecord::RecordNotFound) { bulk_remove([], [@shared_invite]) }
+
+    assert Invite.exists?(@shared_invite.id)
+  end
+
   test "a bulk remove from all accounts that includes a shared account's members removes nothing" do
     cookies[:radar_current_account_id] = "-1"
 
