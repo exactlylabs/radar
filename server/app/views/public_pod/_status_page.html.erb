@@ -1,0 +1,7 @@
+<data value="<%= public_page_key(client) %>" data-public-pod-status-target="key"></data>
+<div class="public--pod-desktop-container">
+  <%= render partial: "public_pod/variants/desktop_status_page", locals: { client: client } %>
+</div>
+<div class="public--pod-responsive-container">
+  <%= render partial: "public_pod/variants/responsive_status_page", locals: { client: client } %>
+</div>
