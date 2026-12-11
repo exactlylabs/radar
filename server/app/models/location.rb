@@ -68,7 +68,7 @@ class Location < ApplicationRecord
 
   scope :with_geospaces, -> { joins("JOIN geospaces ON ST_CONTAINS(ST_SetSRID(geospaces.geom, 4326), locations.lonlat::geometry)") }
 
-  scope :for_period_diff_comparison, -> (previous_period_start, previous_period_end, current_period_start, current_period_end) {
+  scope :for_period_diff_comparison, -> (previous_period_start, current_period_start, current_period_end) {
     joins(
       # Analogous to a CTE
       sanitize_sql_array([%{
@@ -79,10 +79,10 @@ class Location < ApplicationRecord
             SUM(upload_sum) / SUM(measurements_count) as previous_period_upload_average
           FROM aggregated_measurements_by_hours
           WHERE
-            "time" BETWEEN ? AND ?
+            "time" >= date_trunc('hour', ?::timestamp) AND "time" < date_trunc('hour', ?::timestamp)
           GROUP BY "location_id"
         ) previous ON previous.location_id = locations.id
-      }, previous_period_start, previous_period_end])
+      }, previous_period_start, current_period_start])
     )
     .joins(
       # ANALOGOUS TO A CTE
@@ -94,7 +94,7 @@ class Location < ApplicationRecord
             SUM(upload_sum) / SUM(measurements_count) as current_period_upload_average
           FROM aggregated_measurements_by_hours
           WHERE
-            "time" BETWEEN ? AND ?
+            "time" >= date_trunc('hour', ?::timestamp) AND "time" <= ?
           GROUP BY "location_id"
         ) current ON current.location_id = locations.id
       }, current_period_start, current_period_end])
