@@ -42,16 +42,37 @@ class LocationsMapWidgetTest < ActionDispatch::IntegrationTest
     assert_equal ["90.0", "80.0%"], [row["data-location-upload"], row["data-location-upload-diff"]]
   end
 
+  test "a test just after a period's start counts in that period, in any time zone" do
+    travel_to Time.utc(2026, 12, 10, 14, 37) do
+      add_test(Time.utc(2026, 12, 8, 14, 42), download: 200)
+      add_test(Time.utc(2026, 12, 9, 14, 42), download: 1000)
+      add_test(Time.utc(2026, 12, 9, 17, 42), download: 100)
+      RefreshAggregatedMeasurementsJob.rebuild_all!
+
+      ["UTC", "Asia/Kolkata"].each do |zone|
+        cookies[:timezone] = zone
+        get search_locations_path(days: LAST_24_HOURS, format: :turbo_stream)
+
+        assert_response :success
+        row = assert_select("[data-location-id=?]", @location.id.to_s, count: 1).first
+        shown = row.at_css(".widgets--location-avg-container .help-dark-text").text
+        assert_equal ["550.0 Mbps", "550.0", "175.0%"], [shown, row["data-location-download"], row["data-location-download-diff"]], zone
+      end
+    end
+  end
+
   private
 
   def add_hourly_tests(hour, ndt7:, ookla:)
-    [["NDT7", ndt7, 5.minutes], ["OOKLA", ookla, 35.minutes]].each do |style, download, offset|
-      at = hour + offset
-      Measurement.insert_all!([{
-        client_id: @pod.id, location_id: @location.id, account_id: @location.account_id, style: style,
-        download: download, upload: download / 10.0, latency: 10,
-        processed_at: at, created_at: at, updated_at: at,
-      }])
-    end
+    add_test(hour + 5.minutes, download: ndt7, style: "NDT7")
+    add_test(hour + 35.minutes, download: ookla, style: "OOKLA")
+  end
+
+  def add_test(at, download:, style: "NDT7")
+    Measurement.insert_all!([{
+      client_id: @pod.id, location_id: @location.id, account_id: @location.account_id, style: style,
+      download: download, upload: download / 10.0, latency: 10,
+      processed_at: at, created_at: at, updated_at: at,
+    }])
   end
 end
