@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema.define(version: 2026_12_11_165907) do
+ActiveRecord::Schema.define(version: 2026_12_11_172334) do
 
   # These are extensions that must be enabled in order to support this database
   enable_extension "btree_gist"
@@ -75,9 +75,9 @@ ActiveRecord::Schema.define(version: 2026_12_11_165907) do
     t.float "latency_max"
     t.decimal "download_total_bytes"
     t.decimal "upload_total_bytes"
-    t.float "download_sum"
-    t.float "upload_sum"
-    t.bigint "measurements_count"
+    t.float "download_sum", null: false
+    t.float "upload_sum", null: false
+    t.bigint "measurements_count", null: false
     t.index ["account_id", "autonomous_system_org_id", "location_id", "time"], name: "index_aggregated_measurements_by_days_unique_id", unique: true
     t.index ["account_id", "time"], name: "index_aggregated_measurements_by_days_on_account_id_and_time"
     t.index ["location_id"], name: "index_aggregated_measurements_by_days_on_location_id"
@@ -100,9 +100,9 @@ ActiveRecord::Schema.define(version: 2026_12_11_165907) do
     t.float "latency_max"
     t.decimal "download_total_bytes"
     t.decimal "upload_total_bytes"
-    t.float "download_sum"
-    t.float "upload_sum"
-    t.bigint "measurements_count"
+    t.float "download_sum", null: false
+    t.float "upload_sum", null: false
+    t.bigint "measurements_count", null: false
     t.index ["account_id", "autonomous_system_org_id", "location_id", "time"], name: "index_aggregated_measurements_by_hours_unique_id", unique: true
     t.index ["account_id", "time"], name: "index_aggregated_measurements_by_hours_on_account_id_and_time"
     t.index ["location_id"], name: "index_aggregated_measurements_by_hours_on_location_id"
@@ -126,9 +126,9 @@ ActiveRecord::Schema.define(version: 2026_12_11_165907) do
     t.float "latency_max"
     t.decimal "download_total_bytes"
     t.decimal "upload_total_bytes"
-    t.float "download_sum"
-    t.float "upload_sum"
-    t.bigint "measurements_count"
+    t.float "download_sum", null: false
+    t.float "upload_sum", null: false
+    t.bigint "measurements_count", null: false
     t.index ["account_id", "autonomous_system_org_id", "location_id", "client_id", "time"], name: "aggregated_pod_measurements_by_days_unique_id", unique: true
     t.index ["location_id"], name: "index_aggregated_pod_measurements_by_days_on_location_id"
     t.index ["time"], name: "index_aggregated_pod_measurements_by_days_on_time"
@@ -151,9 +151,9 @@ ActiveRecord::Schema.define(version: 2026_12_11_165907) do
     t.float "latency_max"
     t.decimal "download_total_bytes"
     t.decimal "upload_total_bytes"
-    t.float "download_sum"
-    t.float "upload_sum"
-    t.bigint "measurements_count"
+    t.float "download_sum", null: false
+    t.float "upload_sum", null: false
+    t.bigint "measurements_count", null: false
     t.index ["account_id", "autonomous_system_org_id", "location_id", "client_id", "time"], name: "aggregated_pod_measurements_by_hours_unique_id", unique: true
     t.index ["location_id"], name: "index_aggregated_pod_measurements_by_hours_on_location_id"
     t.index ["time"], name: "index_aggregated_pod_measurements_by_hours_on_time"
