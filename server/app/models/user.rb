@@ -72,7 +72,8 @@ class User < ApplicationRecord
       params.delete(:password_confirmation) if params[:password_confirmation].blank?
     end
 
-    if valid_for_authentication? { valid_password?(current_password) }
+    if current_password.present? && valid_for_authentication? { valid_password?(current_password) }
+      reset_failed_attempts!
       update_and_tell_the_owner_of_a_taken_email(params)
     else
       assign_attributes(params)
