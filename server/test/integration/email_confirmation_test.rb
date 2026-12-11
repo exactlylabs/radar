@@ -163,6 +163,7 @@ class EmailConfirmationTest < ActionDispatch::IntegrationTest
     sign_up("other@example.com", path: "/users/register_from_invite", token: invite_token("invited@example.com"), user: { password: "short" })
 
     assert_equal answer_of_sign_up, [response.status, response.body]
+    assert_response :unprocessable_entity
     assert_includes response.parsed_body["error"].keys, "password"
   end
 
