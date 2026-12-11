@@ -39,6 +39,27 @@ class AccountSettingsTest < ActionDispatch::IntegrationTest
       assert users(:user1).reload.access_locked?
       assert_not logs_in?("user1@e.com", PASSWORD)
     end
+
+    test "the right current password on the #{form} starts the count of wrong ones over" do
+      sign_in users(:user1)
+      (User.maximum_attempts - 1).times { send(change, "wrong-password") }
+      send(change, PASSWORD)
+
+      (User.maximum_attempts - 1).times { send(change, "wrong-password") }
+
+      assert_not users(:user1).reload.access_locked?
+    end
+
+    test "blank current passwords on the #{form} answer like a wrong one and never lock the account" do
+      sign_in users(:user1)
+
+      User.maximum_attempts.times { send(change, "") }
+      blank_answer = [response.status, without_csrf_tokens(response.body)]
+
+      assert_not users(:user1).reload.access_locked?
+      send(change, "wrong-password")
+      assert_equal [response.status, without_csrf_tokens(response.body)], blank_answer
+    end
   end
 
   test "the password form sends a logged-out visitor to the log in" do
