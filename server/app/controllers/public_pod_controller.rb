@@ -39,6 +39,7 @@ class PublicPodController < PublicApplicationController
   end
 
   def update_public_page
+    return head :no_content if params[:key] == helpers.public_page_key(@client)
     respond_to do |format|
       format.turbo_stream
     end
