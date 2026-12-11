@@ -8,7 +8,7 @@ module MobileApi::V1
         existing_code.expire!
       end
 
-      code = EmailVerificationCode.create(new_code_params.merge(reason: :new_token))
+      code = EmailVerificationCode.create(new_code_params)
       if code.errors.present?
         return render_error_for(code)
       end

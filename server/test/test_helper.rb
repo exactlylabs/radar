@@ -72,9 +72,8 @@ class ActiveSupport::TestCase
     "#{invite.id}#{secret}"
   end
 
-  def verification_code(email, m_user: nil, device_id: nil, reason: :new_token)
-    device_id = device_id || m_user&.device_id
-    EmailVerificationCode.create!(mobile_user_device: m_user, email: email, device_id: device_id, reason: reason)
+  def verification_code(email, device_id:)
+    EmailVerificationCode.create!(email: email, device_id: device_id)
   end
 
   [:get, :post, :put, :patch, :delete].each do |method|
