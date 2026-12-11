@@ -366,4 +366,19 @@ class EmailConfirmationTest < ActionDispatch::IntegrationTest
     get edit_user_registration_path
     assert_includes response.body, "changed@example.com"
   end
+
+  test "the link of an email change confirms its email when another change was saved in between" do
+    user = users(:user1)
+    sign_in user
+    put update_user_email_path, params: { user: { email: "first@example.com", current_password: "user1test1234" } }
+    loaded_before_the_other_change = User.find(user.id)
+    put update_user_email_path, params: { user: { email: "second@example.com", current_password: "user1test1234" } }
+
+    loaded_before_the_other_change.update_with_password(email: "first@example.com", current_password: "user1test1234")
+
+    mail = ActionMailer::Base.deliveries.last
+    assert_equal ["first@example.com"], mail.to
+    get user_confirmation_path(confirmation_token: confirmation_token_in(mail))
+    assert_equal "first@example.com", user.reload.email
+  end
 end
