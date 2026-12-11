@@ -45,8 +45,11 @@ class User < ApplicationRecord
     self.data_cap_unit == "TB"
   end
 
+  def member_accounts
+    accounts.not_deleted.merge(UsersAccount.not_deleted)
+  end
+
   def shared_accounts
-    member_accounts = self.accounts.not_deleted.merge(UsersAccount.not_deleted)
     Account
       .not_deleted
       .joins("JOIN shared_accounts ON shared_accounts.original_account_id = accounts.id")
