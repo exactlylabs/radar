@@ -166,12 +166,17 @@ class ApplicationController < ActionController::Base
     cookies[key]
   end
 
-  helper_method :current_account, :managed_accounts
+  helper_method :current_account, :managed_accounts, :manages_account?
 
   protected
 
   def managed_accounts
     policy_scope(Account, policy_scope_class: AccountPolicy::ScopeWithoutShared)
+  end
+
+  def manages_account?(account_id)
+    @managed_account_ids ||= managed_accounts.ids.to_set
+    @managed_account_ids.include?(account_id)
   end
 
   def require_managed_current_account

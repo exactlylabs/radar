@@ -1,5 +1,5 @@
 <div class="tables--checkbox-container" style="width: <%= widths[0] %>">
-  <% if managed_accounts.exists?(row.account_id) %>
+  <% if manages_account?(row.account_id) %>
     <div class="form-check form-check-sm form-check-custom form-check-solid justify-content-center">
       <input id="check-box-user-<%= index %>"
               class="forms--checkbox"
