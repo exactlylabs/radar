@@ -61,8 +61,8 @@ class Users::RegistrationsController < Devise::RegistrationsController
   def sign_from_invite
     error = false
     already_joined = false
-    password = params[:user][:password]
-    @user = User.find_for_database_authentication(email: params[:user][:email])
+    email, password = params[:user].values_at(:email, :password)
+    @user = User.find_for_database_authentication(email: email) if email.present? && password.present?
     take_as_long_as_a_password_check(password) if @user.nil?
     if !@user&.valid_for_authentication? { @user.valid_password?(password) }
       error = "Invalid email or password."
