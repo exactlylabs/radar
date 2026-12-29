@@ -1,3 +1,4 @@
+import {readFileSync} from "fs";
 import {NextApiRequest, NextApiResponse} from "next";
 
 interface IDiscordBody {
@@ -92,28 +93,31 @@ const sendDiscordNotification = (body: IMailBody): Promise<any> => {
 
 const sendEmailNotification = async (body: IMailBody) => {
   try {
-    const newUserEmailBody = `New Radar Contact Submission:<br/><br/>
-      * Name: ${body.name}<br/>
-      * Email: ${body.email}<br/>
-      ${body.company ? `* Company: ${body.company}<br/>` : ''}
-      ${body.phoneNumber ? `* Phone Number: ${body.phoneNumber}<br/>` : ''}
-      ${body.interests ? `* Interests: ${getInterests(body.interests, body.otherInterest)}<br/>` : ''}
-    `;
+    // Plain text, so nothing a visitor types is rendered as HTML.
+    const text = [
+      'New Radar Contact Submission:',
+      '',
+      `* Name: ${body.name}`,
+      `* Email: ${body.email}`,
+      ...(body.company ? [`* Company: ${body.company}`] : []),
+      ...(body.phoneNumber ? [`* Phone Number: ${body.phoneNumber}`] : []),
+      ...(body.interests ? [`* Interests: ${getInterests(body.interests, body.otherInterest)}`] : []),
+    ].join('\n');
     const nodemailer = require('nodemailer');
     const transporter = nodemailer.createTransport({
       port: 465,
-      host: "smtp.gmail.com",
+      host: "email-smtp.us-east-2.amazonaws.com",
       auth: {
-        user: process.env.SMTP_AUTH_USER,
-        pass: process.env.SMTP_AUTH_PASSWORD,
+        user: process.env.SMTP_USERNAME,
+        pass: readFileSync('/run/secrets/SMTP_PASSWORD', 'utf8').trim(),
       },
       secure: true,
     });
     const mailData = {
-      from: 'eugenio@exactlylabs.com',
-      to: 'eugenio@exactlylabs.com',
+      from: 'no-reply@radartoolkit.com',
+      to: 'info@exactlylabs.com',
       subject: 'New Contact Submission',
-      html: `<div>${newUserEmailBody}</div>`,
+      text,
       replyTo: body.email,
     }
     await transporter.sendMail(mailData);
