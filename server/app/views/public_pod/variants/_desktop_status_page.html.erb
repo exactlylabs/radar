@@ -2,6 +2,7 @@
   <div class="public--pod-hero-text-container">
     <p class="dialog-main-title wrap">This pod belongs to <%= client.account.name %></p>
     <p class="additional-text wrap">This pod is monitoring the quality of the internet connection</p>
+    <p class="regular-text text--error wrap" data-public-page-target="testRefusal" hidden="hidden"></p>
   </div>
 
   <% if client.status == Client::STATUSES::RUNNING_TEST || !client.online %>

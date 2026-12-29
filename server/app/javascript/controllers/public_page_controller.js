@@ -5,7 +5,7 @@ const POD_ID_LENGTH = 12;
 
 export default class extends Controller {
 
-  static targets = ["podIdInput", "continueButton", "alert", "inputsContainer"];
+  static targets = ["podIdInput", "continueButton", "alert", "inputsContainer", "testRefusal"];
 
   connect() {
     const firstInput = document.getElementById('public--card-input-first');
@@ -171,7 +171,15 @@ export default class extends Controller {
     })
     .then(res => {
       if(res.ok) window.location.reload();
+      else if(res.status === 429) return res.json().then(data => this.showTestRefusal(data.error));
     })
     .catch(err => { handleError(err); });
+  }
+
+  showTestRefusal(message) {
+    this.testRefusalTargets.forEach(target => {
+      target.innerText = message;
+      target.removeAttribute('hidden');
+    });
   }
 }

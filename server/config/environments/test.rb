@@ -44,6 +44,8 @@ Rails.application.configure do
   config.action_mailer.delivery_method = :test
   config.action_mailer.default_url_options = { host: "www.example.com" }
 
+  Rack::Attack.enabled = false
+
   # Print deprecation notices to the stderr.
   config.active_support.deprecation = :stderr
 

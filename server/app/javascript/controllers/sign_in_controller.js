@@ -37,6 +37,8 @@ export default class extends Controller {
           window.location.href = res.url;
         } else if (res.status === 422) {
           res.json().then((data) => this.showGenericError(data.msg || "Invalid email or password"));
+        } else if (res.status === 429) {
+          res.json().then((data) => this.showGenericError(data.error));
         } else if (res.status === 500) {
           throw new Error(`Error in sign in process from invite, user email: ${this.emailInputTarget.value}`);
         }
