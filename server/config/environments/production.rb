@@ -68,10 +68,10 @@ Rails.application.configure do
   config.action_mailer.delivery_method = :smtp
 
   config.action_mailer.smtp_settings = {
-    address:              'smtp.postmarkapp.com',
+    address:              'email-smtp.us-east-2.amazonaws.com',
     port:                 587,
     domain:               'pods.radartoolkit.com',
-    user_name:            ENV["SMTP_PASSWORD"],
+    user_name:            ENV["SMTP_USERNAME"],
     password:             ENV["SMTP_PASSWORD"],
     authentication:       'plain',
     enable_starttls_auto: true
