@@ -8,9 +8,6 @@
 VERSION := $(shell date -u +"%Y%m%d%H%M%S")
 export VERSION
 
-SMTP_AUTH_USER ?= $(error SMTP_AUTH_USER is not set)
-SMTP_AUTH_PASSWORD ?= $(error SMTP_AUTH_PASSWORD is not set)
-
 ENVIRONMENT ?= staging
 
 .PHONY: build
@@ -22,8 +19,6 @@ build:
 		--platform linux/arm64,linux/amd64 \
 		-t toolkit-website:$(VERSION) \
 		--build-arg "ENVIRONMENT=$(ENVIRONMENT)" \
-		--build-arg "SMTP_AUTH_USER=$(SMTP_AUTH_USER)" \
-		--build-arg "SMTP_AUTH_PASSWORD=$(SMTP_AUTH_PASSWORD)" \
 		-f docker/Dockerfile .
 
 	docker tag toolkit-website:$(VERSION) toolkit-website:latest
